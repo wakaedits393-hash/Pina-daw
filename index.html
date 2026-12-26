@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Piña DAW</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #111;
+      color: #eee;
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 1rem;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    h1 { font-size: 1.5rem; color: #ff6b35; }
+    button {
+      background: #ff6b35;
+      color: #111;
+      border: none;
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:active { opacity: 0.8; }
+    .sequencer {
+      display: grid;
+      grid-template-columns: repeat(16, 1fr);
+      gap: 4px;
+      margin: 1rem 0;
+    }
+    .step {
+      aspect-ratio: 1;
+      background: #222;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .step.active { background: #ff6b35; }
+    .step.playing { outline: 2px solid #fff; }
+    .controls {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🍍 Piña DAW</h1>
+    <span id="bpmDisplay">120 BPM</span>
+  </header>
+
+  <div class="controls">
+    <button id="playBtn">▶ Play</button>
+    <button id="stopBtn">⏹ Stop</button>
+    <button id="recBtn">⏺ Rec</button>
+    <input type="range" id="bpmSlider" min="60" max="200" value="120">
+  </div>
+
+  <div class="sequencer" id="sequencer"></div>
+
+  <script>
+    // Configuración
+    const STEPS = 16;
+    let bpm = 120;
+    let isPlaying = false;
+    let currentStep = 0;
+    let intervalId = null;
+
+    // Generar la cuadrícula del secuenciador
+    const seq = document.getElementById('sequencer');
+    for (let i = 0; i < STEPS; i++) {
+      const step = document.createElement('div');
+      step.className = 'step';
+      step.dataset.index = i;
+      step.addEventListener('click', () => step.classList.toggle('active'));
+      seq.appendChild(step);
+    }
+
+    // Motor de audio básico (Web Audio API)
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playKick(time) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.setValueAtTime(150, time);
+      osc.frequency.exponentialRampToValueAtTime(0.01, time + 0.5);
+      gain.gain.setValueAtTime(1, time);
+      gain.gain.exponentialRampToValueAtTime(0.01, time + 0.5);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(time);
+      osc.stop(time + 0.5);
+    }
+
+    function playSnare(time) {
+      const bufferSize = audioCtx.sampleRate * 0.2;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.8, time);
+      gain.gain.exponentialRampToValueAtTime(0.01, time + 0.2);
+      noise.connect(gain).connect(audioCtx.destination);
+      noise.start(time);
+    }
+
+    // Secuenciador
+    function startSequencer() {
+      if (isPlaying) return;
+      audioCtx.resume();
+      isPlaying = true;
+      currentStep = 0;
+      const stepDuration = (60 / bpm) / 4; // 16avos
+
+      intervalId = setInterval(() => {
+        document.querySelectorAll('.step').forEach(s => s.classList.remove('playing'));
+        const stepEl = document.querySelector(`.step[data-index="${currentStep}"]`);
+        if (stepEl) {
+          stepEl.classList.add('playing');
+          if (stepEl.classList.contains('active')) {
+            if (currentStep % 4 === 0) playKick(audioCtx.currentTime);
+            else if (currentStep % 4 === 2) playSnare(audioCtx.currentTime);
+          }
+        }
+        currentStep = (currentStep + 1) % STEPS;
+      }, stepDuration * 1000);
+    }
+
+    function stopSequencer() {
+      isPlaying = false;
+      clearInterval(intervalId);
+      document.querySelectorAll('.step').forEach(s => s.classList.remove('playing'));
+    }
+
+    document.getElementById('playBtn').addEventListener('click', startSequencer);
+    document.getElementById('stopBtn').addEventListener('click', stopSequencer);
+    document.getElementById('bpmSlider').addEventListener('input', (e) => {
+      bpm = parseInt(e.target.value);
+      document.getElementById('bpmDisplay').textContent = bpm + ' BPM';
+      if (isPlaying) { stopSequencer(); startSequencer(); }
+    });
+  </script>
+</body>
+</html>
