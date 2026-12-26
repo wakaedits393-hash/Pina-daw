@@ -3,103 +3,200 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Piña DAW</title>
+  <meta name="theme-color" content="#ff6b35">
+  <title>🍍 Piña DAW</title>
+  <link rel="manifest" href="manifest.json">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f0f10;
+      --panel: #1a1a1c;
+      --step: #26262a;
+      --accent: #ff6b35;
+      --accent-2: #ffb347;
+      --text: #f2f2f2;
+      --muted: #8a8a8f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
-      background: #111;
-      color: #eee;
-      font-family: system-ui, -apple-system, sans-serif;
-      padding: 1rem;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding: 12px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
     header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 1rem;
+      background: var(--panel);
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid #2a2a2e;
     }
-    h1 { font-size: 1.5rem; color: #ff6b35; }
+    h1 { font-size: 1.25rem; color: var(--accent); letter-spacing: 0.5px; }
+    .bpm {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .bpm strong { color: var(--accent-2); font-size: 1rem; }
+
+    .transport {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--panel);
+      padding: 10px;
+      border-radius: 14px;
+      border: 1px solid #2a2a2e;
+    }
     button {
-      background: #ff6b35;
+      background: var(--accent);
       color: #111;
       border: none;
-      padding: 0.6rem 1rem;
-      border-radius: 8px;
-      font-weight: bold;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.9rem;
       cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.2s;
     }
-    button:active { opacity: 0.8; }
+    button:active { transform: scale(0.96); }
+    button.secondary {
+      background: var(--step);
+      color: var(--text);
+      border: 1px solid #333;
+    }
+    button.rec { background: #e63946; color: #fff; }
+    input[type="range"] {
+      flex: 1;
+      min-width: 100px;
+      accent-color: var(--accent);
+    }
+
+    .track {
+      background: var(--panel);
+      border-radius: 14px;
+      padding: 10px;
+      border: 1px solid #2a2a2e;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .track-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .track-header .name { color: var(--text); font-weight: 600; }
     .sequencer {
       display: grid;
       grid-template-columns: repeat(16, 1fr);
-      gap: 4px;
-      margin: 1rem 0;
+      gap: 3px;
     }
     .step {
-      aspect-ratio: 1;
-      background: #222;
-      border-radius: 4px;
+      aspect-ratio: 1 / 1;
+      background: var(--step);
+      border-radius: 5px;
       cursor: pointer;
+      transition: background 0.1s;
     }
-    .step.active { background: #ff6b35; }
-    .step.playing { outline: 2px solid #fff; }
-    .controls {
+    .step.active { background: var(--accent); }
+    .step.playing { outline: 2px solid #fff; outline-offset: -2px; }
+    .step.beat-start { border-left: 1px solid #3a3a40; }
+
+    .mixer {
       display: flex;
-      gap: 0.5rem;
+      gap: 12px;
       flex-wrap: wrap;
-      margin-bottom: 1rem;
+      background: var(--panel);
+      border-radius: 14px;
+      padding: 10px;
+      border: 1px solid #2a2a2e;
+    }
+    .mixer-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .mixer-item input[type="range"] { width: 70px; min-width: 70px; }
+
+    footer {
+      margin-top: auto;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding: 8px;
     }
   </style>
 </head>
 <body>
   <header>
     <h1>🍍 Piña DAW</h1>
-    <span id="bpmDisplay">120 BPM</span>
+    <div class="bpm">
+      <strong id="bpmDisplay">120</strong> BPM
+    </div>
   </header>
 
-  <div class="controls">
+  <div class="transport">
     <button id="playBtn">▶ Play</button>
-    <button id="stopBtn">⏹ Stop</button>
-    <button id="recBtn">⏺ Rec</button>
-    <input type="range" id="bpmSlider" min="60" max="200" value="120">
+    <button id="stopBtn" class="secondary">⏹ Stop</button>
+    <button id="recBtn" class="rec">⏺ Rec</button>
+    <input type="range" id="bpmSlider" min="60" max="200" value="120" aria-label="BPM">
   </div>
 
-  <div class="sequencer" id="sequencer"></div>
+  <div id="tracksContainer"></div>
+
+  <div class="mixer" id="mixer"></div>
+
+  <footer>Piña DAW v0.1 — Open Source (MIT)</footer>
 
   <script>
-    // Configuración
+    // ============ CONFIGURACIÓN ============
     const STEPS = 16;
+    const TRACKS = [
+      { id: 'kick',  name: 'Kick',   vol: 1.0, pan: 0 },
+      { id: 'snare', name: 'Snare',  vol: 0.8, pan: 0 },
+      { id: 'hat',   name: 'Hi-Hat', vol: 0.6, pan: 0 }
+    ];
+
     let bpm = 120;
     let isPlaying = false;
     let currentStep = 0;
     let intervalId = null;
 
-    // Generar la cuadrícula del secuenciador
-    const seq = document.getElementById('sequencer');
-    for (let i = 0; i < STEPS; i++) {
-      const step = document.createElement('div');
-      step.className = 'step';
-      step.dataset.index = i;
-      step.addEventListener('click', () => step.classList.toggle('active'));
-      seq.appendChild(step);
-    }
+    // Estado de pasos por pista
+    const patterns = {};
+    TRACKS.forEach(t => patterns[t.id] = new Array(STEPS).fill(false));
 
-    // Motor de audio básico (Web Audio API)
+    // ============ AUDIO ============
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const masterGain = audioCtx.createGain();
+    masterGain.gain.value = 1;
+    masterGain.connect(audioCtx.destination);
 
-    function playKick(time) {
+    function playKick(time, vol = 1) {
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.frequency.setValueAtTime(150, time);
-      osc.frequency.exponentialRampToValueAtTime(0.01, time + 0.5);
-      gain.gain.setValueAtTime(1, time);
-      gain.gain.exponentialRampToValueAtTime(0.01, time + 0.5);
-      osc.connect(gain).connect(audioCtx.destination);
+      osc.frequency.exponentialRampToValueAtTime(0.01, time + 0.45);
+      gain.gain.setValueAtTime(vol, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.45);
+      osc.connect(gain).connect(masterGain);
       osc.start(time);
       osc.stop(time + 0.5);
     }
 
-    function playSnare(time) {
+    function playSnare(time, vol = 1) {
       const bufferSize = audioCtx.sampleRate * 0.2;
       const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
       const data = buffer.getChannelData(0);
@@ -107,30 +204,107 @@
       const noise = audioCtx.createBufferSource();
       noise.buffer = buffer;
       const gain = audioCtx.createGain();
-      gain.gain.setValueAtTime(0.8, time);
-      gain.gain.exponentialRampToValueAtTime(0.01, time + 0.2);
-      noise.connect(gain).connect(audioCtx.destination);
+      gain.gain.setValueAtTime(0.7 * vol, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.2);
+      noise.connect(gain).connect(masterGain);
       noise.start(time);
     }
 
-    // Secuenciador
+    function playHat(time, vol = 1) {
+      const bufferSize = audioCtx.sampleRate * 0.05;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+      const highpass = audioCtx.createBiquadFilter();
+      highpass.type = 'highpass';
+      highpass.frequency.value = 7000;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.5 * vol, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+      noise.connect(highpass).connect(gain).connect(masterGain);
+      noise.start(time);
+    }
+
+    // ============ UI: SECUENCIADOR ============
+    const tracksContainer = document.getElementById('tracksContainer');
+
+    TRACKS.forEach(track => {
+      const trackEl = document.createElement('div');
+      trackEl.className = 'track';
+
+      const header = document.createElement('div');
+      header.className = 'track-header';
+      header.innerHTML = `<span class="name">${track.name}</span><span>16 pasos</span>`;
+      trackEl.appendChild(header);
+
+      const seq = document.createElement('div');
+      seq.className = 'sequencer';
+      seq.dataset.track = track.id;
+
+      for (let i = 0; i < STEPS; i++) {
+        const step = document.createElement('div');
+        step.className = 'step' + (i % 4 === 0 ? ' beat-start' : '');
+        step.dataset.index = i;
+        step.addEventListener('click', () => {
+          patterns[track.id][i] = !patterns[track.id][i];
+          step.classList.toggle('active');
+        });
+        seq.appendChild(step);
+      }
+
+      trackEl.appendChild(seq);
+      tracksContainer.appendChild(trackEl);
+    });
+
+    // ============ UI: MIXER ============
+    const mixer = document.getElementById('mixer');
+    TRACKS.forEach(track => {
+      const item = document.createElement('div');
+      item.className = 'mixer-item';
+      item.innerHTML = `<span>${track.name}</span>`;
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.min = '0';
+      slider.max = '1';
+      slider.step = '0.01';
+      slider.value = track.vol;
+      slider.addEventListener('input', (e) => {
+        track.vol = parseFloat(e.target.value);
+      });
+      item.appendChild(slider);
+      mixer.appendChild(item);
+    });
+
+    // ============ TRANSPORTE ============
+    function triggerTrack(id, time) {
+      const track = TRACKS.find(t => t.id === id);
+      if (!track) return;
+      if (id === 'kick') playKick(time, track.vol);
+      else if (id === 'snare') playSnare(time, track.vol);
+      else if (id === 'hat') playHat(time, track.vol);
+    }
+
     function startSequencer() {
       if (isPlaying) return;
       audioCtx.resume();
       isPlaying = true;
       currentStep = 0;
-      const stepDuration = (60 / bpm) / 4; // 16avos
+
+      const stepDuration = (60 / bpm) / 4; // semicorchea (16avos)
 
       intervalId = setInterval(() => {
-        document.querySelectorAll('.step').forEach(s => s.classList.remove('playing'));
-        const stepEl = document.querySelector(`.step[data-index="${currentStep}"]`);
-        if (stepEl) {
-          stepEl.classList.add('playing');
-          if (stepEl.classList.contains('active')) {
-            if (currentStep % 4 === 0) playKick(audioCtx.currentTime);
-            else if (currentStep % 4 === 2) playSnare(audioCtx.currentTime);
+        document.querySelectorAll('.step.playing').forEach(s => s.classList.remove('playing'));
+
+        TRACKS.forEach(track => {
+          const el = document.querySelector(`.sequencer[data-track="${track.id}"] .step[data-index="${currentStep}"]`);
+          if (el) el.classList.add('playing');
+          if (patterns[track.id][currentStep]) {
+            triggerTrack(track.id, audioCtx.currentTime);
           }
-        }
+        });
+
         currentStep = (currentStep + 1) % STEPS;
       }, stepDuration * 1000);
     }
@@ -138,16 +312,34 @@
     function stopSequencer() {
       isPlaying = false;
       clearInterval(intervalId);
-      document.querySelectorAll('.step').forEach(s => s.classList.remove('playing'));
+      intervalId = null;
+      document.querySelectorAll('.step.playing').forEach(s => s.classList.remove('playing'));
     }
 
     document.getElementById('playBtn').addEventListener('click', startSequencer);
     document.getElementById('stopBtn').addEventListener('click', stopSequencer);
+
     document.getElementById('bpmSlider').addEventListener('input', (e) => {
-      bpm = parseInt(e.target.value);
-      document.getElementById('bpmDisplay').textContent = bpm + ' BPM';
-      if (isPlaying) { stopSequencer(); startSequencer(); }
+      bpm = parseInt(e.target.value, 10);
+      document.getElementById('bpmDisplay').textContent = bpm;
+      if (isPlaying) {
+        stopSequencer();
+        startSequencer();
+      }
     });
+
+    document.getElementById('recBtn').addEventListener('click', () => {
+      alert('La grabación de micrófono se agregará en la siguiente versión de Piña 🍍');
+    });
+
+    // ============ PWA ============
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(err => {
+          console.warn('SW no registrado:', err);
+        });
+      });
+    }
   </script>
 </body>
 </html>
