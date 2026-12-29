@@ -1,8 +1,11 @@
-const CACHE_NAME = 'pina-daw-v1';
+const CACHE_NAME = 'pina-daw-v2';
 const ASSETS = [
   './',
   './index.html',
-  './manifest.json'
+  './manifest.json',
+  './audio/engine.js',
+  './audio/instruments.js',
+  './audio/effects.js'
 ];
 
 self.addEventListener('install', (event) => {
