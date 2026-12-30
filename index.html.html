@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0d12" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>PIÑA DAW — Alpha 0.0.3</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --bg-panel: #13161f;
+      --bg-card: #191d29;
+      --bg-elev: #222737;
+      --border: #2a3145;
+      --text: #f3f5fa;
+      --muted: #8e96ad;
+      --accent: #ffbf00;
+      --accent-soft: rgba(255, 191, 0, 0.14);
+      --green: #22c55e;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+      --cyan: #06b6d4;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; width: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+    .hidden { display: none !important; }
+    button, input, select, textarea { font-family: inherit; }
+
+    /* ---------- HOME / INICIO COMPLETO ---------- */
+    #home-screen {
+      height: 100dvh; width: 100%; overflow-y: auto;
+      background:
+        radial-gradient(900px 420px at 85% -10%, rgba(255,191,0,0.16), transparent 60%),
+        radial-gradient(700px 400px at -10% 10%, rgba(59,130,246,0.12), transparent 60%),
+        var(--bg);
+      padding: 18px 18px 36px;
+    }
+    .home-wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .home-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 0.4px; }
+    .brand-mark { width: 34px; height: 34px; border-radius: 9px; background: var(--accent); color: #111; display: grid; place-items: center; font-weight: 900; font-size: 16px; }
+    .badge { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(255,191,0,0.35); }
+    .hero-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; }
+    .hero-card {
+      background: linear-gradient(145deg, #161b28, #12151e);
+      border: 1px solid var(--border); border-radius: 14px; padding: 20px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+    }
+    .hero-card h1 { font-size: clamp(1.5rem, 3.2vw, 2.1rem); line-height: 1.15; }
+    .hero-card p { color: var(--muted); font-size: 0.92rem; line-height: 1.45; }
+    .cta-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+      padding: 9px 13px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; transition: 0.14s ease;
+    }
+    .btn:hover { background: var(--bg-elev); }
+    .btn-primary { background: var(--accent); color: #111; border-color: var(--accent); }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-blue { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn-red { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn-red.recording { animation: pulseRec 1s infinite; }
+    @keyframes pulseRec { 0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.6); } 50% { box-shadow: 0 0 0 7px rgba(239,68,68,0); } }
+    .btn-green { background: var(--green); border-color: var(--green); color: #0b1117; }
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .stat-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .stat-box .num { font-size: 1.25rem; font-weight: 800; color: var(--accent); }
+    .stat-box .lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .section-card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .section-head h2 { font-size: 15px; }
+    .proj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+    .proj-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .proj-title { font-weight: 700; font-size: 14px; }
+    .proj-meta { font-size: 11px; color: var(--muted); }
+    .proj-actions { display: flex; gap: 6px; margin-top: 4px; }
+
+    .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+    .tpl-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; cursor: pointer; transition: 0.14s; }
+    .tpl-card:hover { border-color: var(--accent); background: var(--bg-elev); }
+    .tpl-card h4 { font-size: 13px; margin-bottom: 4px; }
+    .tpl-card span { font-size: 11px; color: var(--muted); }
+
+    /* ---------- STUDIO ---------- */
+    #studio-screen { display: flex; flex-direction: column; height: 100dvh; width: 100%; overflow: hidden; }
+    .topbar {
+      height: 54px; min-height: 54px; background: var(--bg-panel); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 10px; gap: 8px;
+    }
+    .top-left, .top-right { display: flex; align-items: center; gap: 6px; }
+    .proj-pill {
+      display: flex; flex-direction: column; line-height: 1.1; cursor: pointer; padding: 4px 8px; border-radius: 7px;
+    }
+    .proj-pill:hover { background: var(--bg-elev); }
+    .proj-pill strong { font-size: 13px; max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .proj-pill span { font-size: 10px; color: var(--muted); }
+
+    .workspace { flex: 1; display: flex; overflow: hidden; min-height: 0; position: relative; }
+
+    /* ---------- TIMELINE ---------- */
+    #timeline-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+    .timeline-toolbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 7px 10px; background: var(--bg-panel); border-bottom: 1px solid var(--border);
+    }
+    .timeline-scroll { flex: 1; overflow: auto; position: relative; background: #0d1017; }
+    .ruler-row { display: flex; position: sticky; top: 0; z-index: 6; background: #141824; border-bottom: 1px solid var(--border); height: 28px; }
+    .ruler-head { width: 220px; min-width: 220px; position: sticky; left: 0; z-index: 7; background: #141824; border-right: 1px solid var(--border); display: flex; align-items: center; padding: 0 10px; font-size: 11px; color: var(--muted); }
+    .ruler-ticks { display: flex; height: 100%; }
+    .ruler-bar { border-left: 1px solid #2a3145; padding: 4px 0 0 5px; font-size: 10px; color: var(--muted); flex-shrink: 0; }
+
+    #tracks-container { position: relative; min-width: max-content; }
+    .track-row { display: flex; border-bottom: 1px solid #1e2433; min-height: 88px; }
+    .track-head {
+      width: 220px; min-width: 220px; position: sticky; left: 0; z-index: 5;
+      background: var(--bg-panel); border-right: 1px solid var(--border);
+      padding: 8px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .track-title-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .track-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 135px; }
+    .track-type { font-size: 9px; padding: 1px 5px; border-radius: 4px; background: var(--bg-elev); color: var(--accent); text-transform: uppercase; }
+    .track-vol-row { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--muted); }
+    .track-vol-row input[type="range"] { flex: 1; accent-color: var(--accent); height: 4px; }
+    .track-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+    .ms-btn {
+      border: 1px solid var(--border); background: var(--bg-card); color: var(--muted);
+      font-size: 10px; font-weight: 700; border-radius: 5px; padding: 2px 6px; cursor: pointer;
+    }
+    .ms-btn.active-m { background: var(--red); border-color: var(--red); color: #fff; }
+    .ms-btn.active-s { background: var(--accent); border-color: var(--accent); color: #111; }
+    .ms-btn.pr-btn { color: #dbeafe; border-color: rgba(59,130,246,0.5); background: rgba(59,130,246,0.14); }
+    .ms-btn.solo-play-btn { color: #dcfce7; border-color: rgba(34,197,94,0.5); background: rgba(34,197,94,0.14); }
+
+    .track-lane {
+      position: relative; height: 88px; flex-shrink: 0;
+      background-image: linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px);
+    }
+    .stem-clip {
+      position: absolute; top: 8px; bottom: 8px; left: 0;
+      border-radius: 7px; border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(59,130,246,0.18); overflow: hidden; display: flex; align-items: center; padding: 0 8px;
+      font-size: 11px; color: #eef2ff; cursor: pointer;
+    }
+    .stem-clip.midi { background: rgba(139,92,246,0.25); border-color: rgba(139,92,246,0.55); }
+    .stem-clip.drum { background: rgba(255,191,0,0.18); border-color: rgba(255,191,0,0.45); color: #fef3c7; }
+    .stem-wave-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .stem-label { position: relative; z-index: 2; text-shadow: 0 1px 2px rgba(0,0,0,0.75); }
+    .stem-dur { position: absolute; right: 6px; bottom: 4px; z-index: 2; font-size: 9px; opacity: 0.9; background: rgba(0,0,0,0.5); padding: 1px 4px; border-radius: 4px; }
+
+    #playhead {
+      position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); z-index: 8; pointer-events: none;
+      transform: translateX(220px);
+    }
+
+    /* ---------- DRAWERS ---------- */
+    .bottom-drawer {
+      height: 46vh; min-height: 250px; background: var(--bg-panel); border-top: 2px solid var(--border);
+      display: flex; flex-direction: column; z-index: 20;
+    }
+    .drawer-head {
+      display: flex; align-items: center; justify-content: space-between; padding: 8px 12px;
+      border-bottom: 1px solid var(--border); background: #141824; gap: 8px; flex-wrap: wrap;
+    }
+    .drawer-body { flex: 1; overflow: auto; padding: 10px 12px; }
+
+    /* Mixer */
+    .mixer-grid { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; height: 100%; }
+    .mixer-strip {
+      min-width: 122px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 9px;
+      padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 7px;
+    }
+    .mixer-strip .st-name { font-size: 11px; font-weight: 700; text-align: center; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mixer-strip input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+    /* Piano Roll */
+    .pr-wrap { display: flex; flex-direction: column; gap: 4px; min-width: max-content; }
+    .pr-row { display: flex; align-items: center; gap: 4px; }
+    .pr-key { width: 46px; min-width: 46px; font-size: 10px; text-align: right; padding-right: 6px; color: var(--muted); cursor: pointer; }
+    .pr-key:hover { color: var(--accent); }
+    .pr-cell { width: 34px; height: 22px; border-radius: 4px; border: 1px solid #262c3d; background: #10141e; cursor: pointer; }
+    .pr-cell.on { background: var(--purple); border-color: #c4b5fd; }
+
+    /* Beat */
+    .beat-row { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; min-width: max-content; }
+    .beat-lbl { width: 72px; font-size: 11px; font-weight: 700; }
+    .beat-step { width: 28px; height: 28px; border-radius: 5px; border: 1px solid #2c3347; background: #10141e; cursor: pointer; }
+    .beat-step.on { background: var(--accent); border-color: #fde68a; }
+
+    /* AI Chat */
+    .ai-msgs { display: flex; flex-direction: column; gap: 8px; max-height: 180px; overflow-y: auto; margin-bottom: 8px; }
+    .ai-msg { padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4; max-width: 88%; }
+    .ai-msg.bot { background: var(--bg-card); border: 1px solid var(--border); align-self: flex-start; }
+    .ai-msg.user { background: var(--blue); color: #fff; align-self: flex-end; }
+    .ai-input-row { display: flex; gap: 6px; }
+    .ai-input-row input { flex: 1; background: #0e1118; border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+
+    /* ---------- TRANSPORT BAR ---------- */
+    .transport {
+      height: 60px; min-height: 60px; background: var(--bg-panel); border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 10px; gap: 8px; overflow-x: auto;
+    }
+    .tr-group { display: flex; align-items: center; gap: 6px; }
+    .time-readout { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 14px; font-weight: 700; color: var(--accent); min-width: 68px; text-align: center; }
+
+    /* ---------- MODALS ---------- */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.68); z-index: 50;
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal {
+      width: 100%; max-width: 460px; max-height: 90dvh; overflow-y: auto;
+      background: var(--bg-panel); border: 1px solid var(--border); border-radius: 13px; padding: 16px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal h3 { font-size: 16px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 11px; color: var(--muted); }
+    .field input, .field select {
+      background: #0e1118; border: 1px solid var(--border); color: var(--text);
+      border-radius: 7px; padding: 8px 10px; font-size: 13px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .inst-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .inst-check {
+      display: flex; align-items: center; gap: 6px; font-size: 12px;
+      background: var(--bg-card); border: 1px solid var(--border); padding: 7px 8px; border-radius: 7px; cursor: pointer;
+    }
+
+    @media (max-width: 780px) {
+      .hero-grid { grid-template-columns: 1fr; }
+      .track-head, .ruler-head { width: 165px; min-width: 165px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= HOME SCREEN ================= -->
+  <section id="home-screen">
+    <div class="home-wrap">
+      <header class="home-top">
+        <div class="brand">
+          <div class="brand-mark">P</div>
+          <div>
+            <div>PIÑA DAW <span class="badge">Alpha 0.0.3</span></div>
+            <div style="font-size:11px;color:var(--muted);font-weight:400;">Estudio multipista web + móvil</div>
+          </div>
+        </div>
+        <div class="cta-row">
+          <button class="btn" id="btn-home-account">Iniciar sesión</button>
+          <button class="btn btn-primary" id="btn-home-new">+ Nuevo proyecto</button>
+        </div>
+      </header>
+
+      <div class="hero-grid">
+        <div class="hero-card">
+          <div>
+            <h1>Produce, mezcla y masteriza desde cualquier lugar</h1>
+            <p>Grabación de audio en vivo, reproducción real de stems, escucha por pista o todas juntas, forma de onda en WebGL/GLSL, Piano Roll y exportación con masterización.</p>
+          </div>
+          <div class="cta-row">
+            <button class="btn btn-primary" id="btn-hero-create">Crear proyecto ahora</button>
+            <button class="btn" id="btn-hero-import">Importar audio local</button>
+            <button class="btn" id="btn-hero-open-last">Continuar último</button>
+          </div>
+        </div>
+        <div class="hero-card">
+          <div class="stats-grid">
+            <div class="stat-box"><div class="num" id="stat-proj-count">0</div><div class="lbl">Proyectos guardados</div></div>
+            <div class="stat-box"><div class="num">6</div><div class="lbl">Instrumentos MIDI GM</div></div>
+            <div class="stat-box"><div class="num">WAV</div><div class="lbl">Exportación 16 / 24-bit</div></div>
+            <div class="stat-box"><div class="num">GLSL</div><div class="lbl">Ondas aceleradas</div></div>
+          </div>
+          <div style="font-size:11px;color:var(--muted);">Tip: usa <strong>Escuchar pista</strong> en un stem o <strong>Todas las pistas</strong> en el transporte.</div>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-head">
+          <h2>Tus proyectos (almacenamiento local por ahora)</h2>
+          <button class="btn btn-sm" id="btn-refresh-projects">Actualizar</button>
+        </div>
+        <div class="proj-grid" id="home-projects-grid"></div>
+      </div>
+
+      <div class="section-card">
+        <div class="section-head"><h2>Plantillas rápidas</h2></div>
+        <div class="tpl-grid">
+          <div class="tpl-card" data-tpl="regueton"><h4>Urbano / Reguetón</h4><span>94 BPM · 4/4 · Piano + Bajo + Beat</span></div>
+          <div class="tpl-card" data-tpl="trap"><h4>Trap / Beat</h4><span>140 BPM · 4/4 · Lead + Bajo + Beat</span></div>
+          <div class="tpl-card" data-tpl="balada"><h4>Pop / Acústico</h4><span>84 BPM · 4/4 · Piano + Guitarra + Cuerdas</span></div>
+          <div class="tpl-card" data-tpl="podcast"><h4>Voz / Podcast</h4><span>120 BPM · 4/4 · Pista de voz lista</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= STUDIO SCREEN ================= -->
+  <section id="studio-screen" class="hidden">
+    <header class="topbar">
+      <div class="top-left">
+        <button class="btn btn-sm" id="btn-go-home" title="Volver al inicio">← Inicio</button>
+        <div class="proj-pill" id="btn-edit-project">
+          <strong id="studio-proj-name">Sin título</strong>
+          <span id="studio-proj-meta">120 BPM · 4/4 · C</span>
+        </div>
+      </div>
+      <div class="top-right">
+        <button class="btn btn-sm" id="btn-save-proj">Guardar</button>
+        <button class="btn btn-sm" id="btn-open-ai">IA</button>
+        <button class="btn btn-primary btn-sm" id="btn-open-export">Exportar</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <div id="timeline-area">
+        <div class="timeline-toolbar">
+          <div class="cta-row">
+            <button class="btn btn-sm" id="btn-add-audio">+ Audio</button>
+            <button class="btn btn-sm" id="btn-add-midi">+ Instrumento MIDI</button>
+            <button class="btn btn-sm" id="btn-import-audio">Importar archivo</button>
+            <input type="file" id="audio-file-input" accept="audio/*" class="hidden" />
+          </div>
+          <div class="cta-row" style="align-items:center;">
+            <label style="font-size:11px;color:var(--muted);">Zoom:</label>
+            <input type="range" id="zoom-slider" min="25" max="120" value="55" style="width:90px;accent-color:var(--accent);" />
+          </div>
+        </div>
+
+        <div class="timeline-scroll" id="timeline-scroll">
+          <div class="ruler-row" id="ruler-row">
+            <div class="ruler-head">Pista / Volumen / MIDI</div>
+            <div class="ruler-ticks" id="ruler-ticks"></div>
+          </div>
+          <div id="playhead"></div>
+          <div id="tracks-container"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== DRAWERS ===== -->
+    <div id="drawer-mixer" class="bottom-drawer hidden">
+      <div class="drawer-head">
+        <strong>Mixer multipista</strong>
+        <button class="btn btn-sm" data-close="drawer-mixer">Cerrar</button>
+      </div>
+      <div class="drawer-body"><div class="mixer-grid" id="mixer-grid"></div></div>
+    </div>
+
+    <div id="drawer-pianoroll" class="bottom-drawer hidden">
+      <div class="drawer-head">
+        <div class="cta-row" style="align-items:center;">
+          <strong>Piano Roll</strong>
+          <select id="pr-track-select" style="background:#0e1118;border:1px solid var(--border);color:var(--text);padding:4px 7px;border-radius:6px;font-size:12px;"></select>
+          <button class="btn btn-sm" id="btn-pr-clear">Limpiar notas</button>
+        </div>
+        <button class="btn btn-sm" data-close="drawer-pianoroll">Cerrar</button>
+      </div>
+      <div class="drawer-body"><div class="pr-wrap" id="pr-grid"></div></div>
+    </div>
+
+    <div id="drawer-beat" class="bottom-drawer hidden">
+      <div class="drawer-head">
+        <div class="cta-row" style="align-items:center;">
+          <strong>Beat Sequencer</strong>
+          <button class="btn btn-sm" id="btn-beat-clear">Limpiar</button>
+        </div>
+        <button class="btn btn-sm" data-close="drawer-beat">Cerrar</button>
+      </div>
+      <div class="drawer-body" id="beat-grid"></div>
+    </div>
+
+    <div id="drawer-ai" class="bottom-drawer hidden">
+      <div class="drawer-head">
+        <strong>Soporte Piña IA (Asistente local)</strong>
+        <button class="btn btn-sm" data-close="drawer-ai">Cerrar</button>
+      </div>
+      <div class="drawer-body">
+        <div class="ai-msgs" id="ai-msgs">
+          <div class="ai-msg bot">¡Hola! Soy el asistente de Piña DAW Alpha 0.0.3. Ahora los stems de audio grabados se reproducen de verdad y puedes escuchar pistas por separado o todas juntas.</div>
+        </div>
+        <div class="ai-input-row">
+          <input type="text" id="ai-input" placeholder="Escribe tu duda..." />
+          <button class="btn btn-primary btn-sm" id="btn-ai-send">Enviar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TRANSPORT ===== -->
+    <footer class="transport">
+      <div class="tr-group">
+        <button class="btn btn-sm" id="btn-stop">■</button>
+        <button class="btn btn-primary btn-sm" id="btn-play">▶ Todas las pistas</button>
+        <button class="btn btn-red btn-sm" id="btn-rec">● Rec</button>
+        <div class="time-readout" id="time-display">00:00.0</div>
+      </div>
+      <div class="tr-group">
+        <button class="btn btn-sm" id="btn-toggle-mixer">Mixer</button>
+        <button class="btn btn-sm" id="btn-toggle-beat">Beat</button>
+        <button class="btn btn-sm" id="btn-toggle-pr">Piano Roll</button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ================= MODAL: NUEVO PROYECTO ================= -->
+  <div id="modal-new" class="modal-bg hidden">
+    <div class="modal">
+      <h3>Nuevo proyecto</h3>
+      <div class="field"><label>Nombre del proyecto</label><input type="text" id="new-name" value="Mi Tema 01" /></div>
+      <div class="grid-2">
+        <div class="field"><label>BPM</label><input type="number" id="new-bpm" min="40" max="240" value="120" /></div>
+        <div class="field"><label>Compás</label>
+          <select id="new-sig"><option value="4/4">4/4</option><option value="3/4">3/4</option><option value="6/8">6/8</option></select>
+        </div>
+      </div>
+      <div class="field"><label>Tonalidad</label>
+        <select id="new-key"><option>C Major</option><option>A Minor</option><option>G Major</option><option>F Minor</option><option>D Minor</option></select>
+      </div>
+      <div class="field">
+        <label>Selecciona instrumentos MIDI iniciales:</label>
+        <div class="inst-checks" id="new-inst-list"></div>
+      </div>
+      <div class="cta-row" style="justify-content:flex-end;">
+        <button class="btn" data-close-modal="modal-new">Cancelar</button>
+        <button class="btn btn-primary" id="btn-confirm-new">Crear proyecto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: EXPORTAR + MASTERIZACIÓN ================= -->
+  <div id="modal-export" class="modal-bg hidden">
+    <div class="modal">
+      <h3>Exportar y Masterizar</h3>
+      <div class="grid-2">
+        <div class="field">
+          <label>Formato de archivo</label>
+          <select id="exp-format">
+            <option value="wav16">WAV (16-bit PCM)</option>
+            <option value="wav24">WAV (24-bit Alta calidad)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Frecuencia de muestreo</label>
+          <select id="exp-rate">
+            <option value="44100">44.1 kHz</option>
+            <option value="48000" selected>48 kHz</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Ganancia de master (dB): <span id="exp-gain-val">0</span> dB</label>
+        <input type="range" id="exp-gain" min="-6" max="6" step="0.5" value="0" style="accent-color:var(--accent);" />
+      </div>
+      <div class="inst-checks">
+        <label class="inst-check"><input type="checkbox" id="exp-norm" checked /> Normalizar (-0.3 dB)</label>
+        <label class="inst-check"><input type="checkbox" id="exp-lowcut" checked /> Corte de graves (80 Hz)</label>
+        <label class="inst-check"><input type="checkbox" id="exp-limiter" checked /> Limitador suave</label>
+      </div>
+      <div id="exp-status" style="font-size:12px;color:var(--muted);"></div>
+      <div class="cta-row" style="justify-content:flex-end;">
+        <button class="btn" data-close-modal="modal-export">Cerrar</button>
+        <button class="btn btn-primary" id="btn-run-export">Renderizar y descargar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cargar el módulo generado por Emscripten antes del motor de audio -->
+  <script src="audio/pina_dsp.js"></script>
+
+  <script type="module">
+    import { PinaAudioEngine } from './audio/engine.js';
+    import { INSTRUMENT_CATALOG } from './audio/instruments.js';
+    import { AudioTrackRecorder } from './audio/recorder.js';
+    import { WaveformRenderer } from './audio/waveform_webgl.js';
+    import { CloudProjectStore } from './cloud/cloud_storage.js';
+
+    const engine = new PinaAudioEngine();
+    const recorder = new AudioTrackRecorder(engine);
+    const cloudStore = new CloudProjectStore({ endpointUrl: null });
+    const peaksCache = new Map();
+
+    let state = {
+      projects: [],
+      currentId: null,
+      zoomPxPerSec: 55,
+      playing: false,
+      playStartCtxTime: 0,
+      playOffsetSec: 0,
+      playRaf: null,
+      beatTimer: null,
+      beatStep: 0,
+      activePrTrackId: null,
+      soloAuditionTrackId: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function refreshAccountButton() {
+      const btn = $('btn-home-account');
+      if (!btn) return;
+      btn.textContent = cloudStore.session ? `${cloudStore.session.name} (Salir)` : 'Iniciar sesión';
+    }
+
+    function loadProjects() {
+      state.projects = cloudStore.loadLocalProjects();
+      if (!state.projects.length) {
+        state.projects.push(makeProjectObject('Demo Alpha 0.0.3', 120, '4/4', 'C Major', ['acoustic_grand_piano', 'electric_bass_finger']));
+        saveProjects();
+      }
+    }
+
+    function saveProjects() {
+      const ok = cloudStore.saveLocalProjects(state.projects);
+      if (!ok) {
+        alert('Aviso: el almacenamiento local está lleno.');
+      }
+    }
+
+    function currentProject() {
+      return state.projects.find((p) => p.id === state.currentId) || state.projects[0];
+    }
+    function uid() { return 'id_' + Math.random().toString(36).slice(2, 9); }
+
+    function makeProjectObject(name, bpm, sig, key, instKeys = []) {
+      const tracks = [
+        { id: uid(), name: 'Beat / Batería', type: 'drum', instrument: 'synth_drum', volume: 0.85, pan: 0, muted: false, solo: false, duration: 8 }
+      ];
+      instKeys.forEach((ik) => {
+        const info = INSTRUMENT_CATALOG.find((x) => x.key === ik);
+        tracks.push({
+          id: uid(),
+          name: info ? info.label : ik,
+          type: 'midi',
+          instrument: ik,
+          volume: 0.85,
+          pan: 0,
+          muted: false,
+          solo: false,
+          duration: 8
+        });
+      });
+      tracks.push({ id: uid(), name: 'Voz Principal', type: 'audio', instrument: null, volume: 0.9, pan: 0, muted: false, solo: false, duration: 6 });
+
+      return {
+        id: uid(),
+        name,
+        bpm: Number(bpm) || 120,
+        sig,
+        key,
+        updatedAt: Date.now(),
+        tracks,
+        notes: [],
+        beat: [
+          { name: 'Kick', sound: 'kick', steps: Array(16).fill(false).map((_, i) => i % 4 === 0) },
+          { name: 'Snare', sound: 'snare', steps: Array(16).fill(false).map((_, i) => i === 4 || i === 12) },
+          { name: 'Hi-Hat', sound: 'hat', steps: Array(16).fill(false).map((_, i) => i % 2 === 0) },
+          { name: '808', sound: '808', steps: Array(16).fill(false) }
+        ]
+      };
+    }
+
+    function renderHome() {
+      refreshAccountButton();
+      $('stat-proj-count').textContent = state.projects.length;
+      const grid = $('home-projects-grid');
+      grid.innerHTML = '';
+      state.projects.sort((a, b) => b.updatedAt - a.updatedAt).forEach((p) => {
+        const card = document.createElement('div');
+        card.className = 'proj-card';
+        const d = new Date(p.updatedAt).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' });
+        card.innerHTML = `
+          <div class="proj-title">${p.name}</div>
+          <div class="proj-meta">${p.bpm} BPM · ${p.sig} · ${p.tracks.length} pistas · ${d}</div>
+          <div class="proj-actions">
+            <button class="btn btn-primary btn-sm" data-open="${p.id}">Abrir</button>
+            <button class="btn btn-sm" data-del="${p.id}">Eliminar</button>
+          </div>`;
+        card.querySelector('[data-open]').onclick = () => openProject(p.id);
+        card.querySelector('[data-del]').onclick = () => {
+          if (confirm(`¿Eliminar "${p.name}"?`)) {
+            state.projects = state.projects.filter((x) => x.id !== p.id);
+            saveProjects();
+            renderHome();
+          }
+        };
+        grid.appendChild(card);
+      });
+    }
+
+    function openProject(id) {
+      state.currentId = id;
+      const p = currentProject();
+      if (!p) return;
+      $('home-screen').classList.add('hidden');
+      $('studio-screen').classList.remove('hidden');
+      $('studio-proj-name').textContent = p.name;
+      $('studio-proj-meta').textContent = `${p.bpm} BPM · ${p.sig} · ${p.key}`;
+      engine.init();
+      p.tracks.forEach((t) => engine.createTrackChannel(t.id, t.volume));
+      renderTimeline();
+      renderMixer();
+      renderBeat();
+      populatePrSelect();
+    }
+
+    function renderTimeline() {
+      const p = currentProject();
+      if (!p) return;
+      const pxPerSec = state.zoomPxPerSec;
+      const maxDur = Math.max(16, ...p.tracks.map((t) => t.duration || 8));
+      const totalWidth = Math.ceil((maxDur + 4) * pxPerSec);
+      const secPerBar = (60 / p.bpm) * parseInt(p.sig.split('/')[0], 10);
+      const pxPerBar = secPerBar * pxPerSec;
+
+      const ticks = $('ruler-ticks');
+      ticks.innerHTML = '';
+      ticks.style.width = totalWidth + 'px';
+      const numBars = Math.ceil((maxDur + 4) / secPerBar);
+      for (let i = 1; i <= numBars; i++) {
+        const b = document.createElement('div');
+        b.className = 'ruler-bar';
+        b.style.width = pxPerBar + 'px';
+        b.textContent = i;
+        ticks.appendChild(b);
+      }
+
+      const container = $('tracks-container');
+      container.innerHTML = '';
+      p.tracks.forEach((t) => {
+        const row = document.createElement('div');
+        row.className = 'track-row';
+        const dur = Number(t.duration || 8);
+        const clipWidth = Math.max(48, Math.round(dur * pxPerSec));
+        const hasAudioClip = engine.audioClips.has(t.id);
+        const isAuditioning = state.soloAuditionTrackId === t.id && state.playing;
+
+        row.innerHTML = `
+          <div class="track-head">
+            <div class="track-title-row">
+              <span class="track-name" title="${t.name}">${t.name}</span>
+              <span class="track-type">${t.type}</span>
+            </div>
+            <div class="track-vol-row">
+              <span>Vol</span>
+              <input type="range" min="0" max="1" step="0.01" value="${t.volume}" data-vol="${t.id}" />
+              <span>${Math.round(t.volume * 100)}%</span>
+            </div>
+            <div class="track-btns">
+              <button class="ms-btn ${t.muted ? 'active-m' : ''}" data-m="${t.id}">M</button>
+              <button class="ms-btn ${t.solo ? 'active-s' : ''}" data-s="${t.id}">S</button>
+              ${t.type === 'audio' ? `<button class="ms-btn solo-play-btn" data-listen="${t.id}">${isAuditioning ? '■ Parar' : (hasAudioClip ? '▶ Escuchar' : 'Sin audio')}</button>` : ''}
+              ${t.type === 'midi' ? `<button class="ms-btn pr-btn" data-pr="${t.id}">Piano Roll</button>` : ''}
+              <button class="ms-btn" data-rm="${t.id}">✕</button>
+            </div>
+          </div>
+          <div class="track-lane" style="width:${totalWidth}px; background-size:${pxPerBar}px 100%;">
+            <div class="stem-clip ${t.type}" style="width:${clipWidth}px;" data-clip="${t.id}">
+              ${t.type === 'audio' ? `<canvas class="stem-wave-canvas" data-wave="${t.id}"></canvas>` : ''}
+              <span class="stem-label">${t.type === 'midi' ? t.instrument : t.name}</span>
+              <span class="stem-dur">${dur.toFixed(1)}s</span>
+            </div>
+          </div>
+        `;
+
+        const waveCanvas = row.querySelector(`[data-wave="${t.id}"]`);
+        if (waveCanvas && peaksCache.has(t.id)) {
+          const renderer = new WaveformRenderer(waveCanvas);
+          renderer.render(peaksCache.get(t.id), [0.23, 0.51, 0.96, 0.92]);
+        }
+
+        const listenBtn = row.querySelector(`[data-listen="${t.id}"]`);
+        if (listenBtn) {
+          listenBtn.onclick = () => {
+            if (!engine.audioClips.has(t.id)) {
+              alert('Esta pista aún no tiene audio grabado o importado.');
+              return;
+            }
+            if (state.soloAuditionTrackId === t.id && state.playing) {
+              stopPlay();
+              renderTimeline();
+              return;
+            }
+            startPlayback({ mode: 'single-audio', trackId: t.id });
+          };
+        }
+
+        const clipEl = row.querySelector(`[data-clip="${t.id}"]`);
+        if (clipEl && t.type === 'audio') {
+          clipEl.onclick = () => {
+            if (engine.audioClips.has(t.id)) {
+              startPlayback({ mode: 'single-audio', trackId: t.id });
+            }
+          };
+        }
+
+        const volInput = row.querySelector(`[data-vol="${t.id}"]`);
+        volInput.oninput = (e) => {
+          t.volume = Number(e.target.value);
+          engine.setTrackVolume(t.id, t.volume);
+          e.target.nextElementSibling.textContent = Math.round(t.volume * 100) + '%';
+          saveProjects();
+          renderMixer();
+        };
+        row.querySelector(`[data-m="${t.id}"]`).onclick = () => {
+          t.muted = !t.muted;
+          engine.setTrackMute(t.id, t.muted);
+          renderTimeline(); renderMixer();
+        };
+        row.querySelector(`[data-s="${t.id}"]`).onclick = () => {
+          t.solo = !t.solo;
+          engine.setTrackSolo(t.id, t.solo);
+          renderTimeline(); renderMixer();
+        };
+        const prBtn = row.querySelector(`[data-pr="${t.id}"]`);
+        if (prBtn) prBtn.onclick = () => openPianoRollForTrack(t.id);
+        row.querySelector(`[data-rm="${t.id}"]`).onclick = () => {
+          if (p.tracks.length <= 1) return;
+          p.tracks = p.tracks.filter((x) => x.id !== t.id);
+          peaksCache.delete(t.id);
+          engine.removeTrackChannel(t.id);
+          saveProjects(); renderTimeline(); renderMixer(); populatePrSelect();
+        };
+
+        container.appendChild(row);
+      });
+    }
+
+    function renderMixer() {
+      const p = currentProject();
+      if (!p) return;
+      const grid = $('mixer-grid');
+      grid.innerHTML = '';
+      p.tracks.forEach((t) => {
+        const st = document.createElement('div');
+        st.className = 'mixer-strip';
+        st.innerHTML = `
+          <div class="st-name">${t.name}</div>
+          <span class="track-type">${t.type}</span>
+          <label style="font-size:10px;color:var(--muted);">Vol: ${Math.round(t.volume * 100)}%</label>
+          <input type="range" min="0" max="1" step="0.01" value="${t.volume}" />
+          <div class="track-btns" style="justify-content:center;">
+            <button class="ms-btn ${t.muted ? 'active-m' : ''}" data-mm>M</button>
+            <button class="ms-btn ${t.solo ? 'active-s' : ''}" data-ms>S</button>
+          </div>
+          ${t.type === 'audio' ? `<button class="btn btn-sm" style="width:100%;justify-content:center;" data-solo-audio>Escuchar pista</button>` : ''}
+          ${t.type === 'midi' ? `<button class="btn btn-sm" style="width:100%;justify-content:center;" data-open-pr>Piano Roll</button>` : ''}
+        `;
+        st.querySelector('input').oninput = (e) => {
+          t.volume = Number(e.target.value);
+          engine.setTrackVolume(t.id, t.volume);
+          renderTimeline();
+        };
+        st.querySelector('[data-mm]').onclick = () => { t.muted = !t.muted; engine.setTrackMute(t.id, t.muted); renderMixer(); renderTimeline(); };
+        st.querySelector('[data-ms]').onclick = () => { t.solo = !t.solo; engine.setTrackSolo(t.id, t.solo); renderMixer(); renderTimeline(); };
+        const soloAudioBtn = st.querySelector('[data-solo-audio]');
+        if (soloAudioBtn) {
+          soloAudioBtn.onclick = () => {
+            if (!engine.audioClips.has(t.id)) {
+              alert('Esta pista no tiene audio grabado o importado.');
+              return;
+            }
+            startPlayback({ mode: 'single-audio', trackId: t.id });
+          };
+        }
+        const prB = st.querySelector('[data-open-pr]');
+        if (prB) prB.onclick = () => openPianoRollForTrack(t.id);
+        grid.appendChild(st);
+      });
+    }
+
+    const PR_NOTES = [72, 71, 69, 67, 65, 64, 62, 60, 59, 57, 55, 53, 52, 50, 48];
+    function populatePrSelect() {
+      const p = currentProject();
+      if (!p) return;
+      const sel = $('pr-track-select');
+      sel.innerHTML = '';
+      const midiTracks = p.tracks.filter((t) => t.type === 'midi');
+      if (!midiTracks.length) {
+        sel.innerHTML = '<option value="">(Sin pistas MIDI)</option>';
+        return;
+      }
+      midiTracks.forEach((t) => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = t.name;
+        sel.appendChild(opt);
+      });
+      if (!state.activePrTrackId || !midiTracks.some((x) => x.id === state.activePrTrackId)) {
+        state.activePrTrackId = midiTracks[0].id;
+      }
+      sel.value = state.activePrTrackId;
+      renderPianoRoll();
+    }
+    function openPianoRollForTrack(trackId) {
+      state.activePrTrackId = trackId;
+      populatePrSelect();
+      showDrawer('drawer-pianoroll');
+    }
+    function renderPianoRoll() {
+      const p = currentProject();
+      const grid = $('pr-grid');
+      grid.innerHTML = '';
+      const track = p?.tracks.find((t) => t.id === state.activePrTrackId);
+      if (!track) { grid.innerHTML = '<div style="font-size:12px;color:var(--muted);">Crea o selecciona una pista MIDI.</div>'; return; }
+
+      PR_NOTES.forEach((midi) => {
+        const row = document.createElement('div');
+        row.className = 'pr-row';
+        const keyBtn = document.createElement('div');
+        keyBtn.className = 'pr-key';
+        keyBtn.textContent = engine.instruments ? engine.instruments.midiToLabel(midi) : midi;
+        keyBtn.onclick = () => {
+          engine.init();
+          engine.instruments.playNote(engine.getTrackInput(track.id), track.instrument, midi, track.volume, 0.4);
+        };
+        row.appendChild(keyBtn);
+
+        for (let step = 0; step < 16; step++) {
+          const cell = document.createElement('div');
+          const exists = p.notes.find((n) => n.trackId === track.id && n.midi === midi && n.step === step);
+          cell.className = 'pr-cell' + (exists ? ' on' : '');
+          cell.onclick = () => {
+            const idx = p.notes.findIndex((n) => n.trackId === track.id && n.midi === midi && n.step === step);
+            if (idx >= 0) p.notes.splice(idx, 1);
+            else {
+              p.notes.push({ trackId: track.id, midi, step, len: 1, instrument: track.instrument });
+              engine.init();
+              engine.instruments.playNote(engine.getTrackInput(track.id), track.instrument, midi, track.volume, 0.35);
+            }
+            saveProjects();
+            renderPianoRoll();
+          };
+          row.appendChild(cell);
+        }
+        grid.appendChild(row);
+      });
+    }
+
+    function renderBeat() {
+      const p = currentProject();
+      const wrap = $('beat-grid');
+      wrap.innerHTML = '';
+      if (!p) return;
+      p.beat.forEach((ch) => {
+        const row = document.createElement('div');
+        row.className = 'beat-row';
+        const lbl = document.createElement('div');
+        lbl.className = 'beat-lbl';
+        lbl.textContent = ch.name;
+        row.appendChild(lbl);
+        ch.steps.forEach((on, i) => {
+          const btn = document.createElement('button');
+          btn.className = 'beat-step' + (on ? ' on' : '');
+          btn.onclick = () => {
+            ch.steps[i] = !ch.steps[i];
+            btn.classList.toggle('on', ch.steps[i]);
+            if (ch.steps[i]) { engine.init(); engine.instruments.playDrum(engine.masterGain, ch.sound, 0.85); }
+            saveProjects();
+          };
+          row.appendChild(btn);
+        });
+        wrap.appendChild(row);
+      });
+    }
+
+    function startPlayback({ mode = 'all', trackId = null } = {}) {
+      engine.init();
+      const p = currentProject();
+      if (!p) return;
+
+      stopPlay();
+      state.playing = true;
+      state.soloAuditionTrackId = mode === 'single-audio' ? trackId : null;
+      state.playStartCtxTime = engine.ctx.currentTime - state.playOffsetSec;
+      $('btn-play').textContent = '❚❚ Pausa';
+
+      if (mode === 'single-audio' && trackId) {
+        engine.playAudioClips({ fromSec: state.playOffsetSec, onlyTrackIds: [trackId] });
+      } else {
+        engine.playAudioClips({ fromSec: state.playOffsetSec });
+        const stepMs = (60 / p.bpm / 4) * 1000;
+        state.beatTimer = setInterval(() => {
+          const s = state.beatStep % 16;
+          p.beat.forEach((ch) => {
+            if (ch.steps[s]) engine.instruments.playDrum(engine.masterGain, ch.sound, 0.85);
+          });
+          p.notes.filter((n) => n.step === s).forEach((n) => {
+            const tr = p.tracks.find((x) => x.id === n.trackId);
+            if (tr) engine.instruments.playNote(engine.getTrackInput(tr.id), tr.instrument, n.midi, tr.volume, (n.len || 1) * (stepMs / 1000));
+          });
+          state.beatStep++;
+        }, stepMs);
+      }
+
+      const tick = () => {
+        if (!state.playing) return;
+        const elapsed = engine.ctx.currentTime - state.playStartCtxTime;
+        state.playOffsetSec = elapsed;
+        const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
+        const ss = (elapsed % 60).toFixed(1).padStart(4, '0');
+        $('time-display').textContent = `${mm}:${ss}`;
+        const offsetPx = 220 + elapsed * state.zoomPxPerSec;
+        $('playhead').style.transform = `translateX(${offsetPx}px)`;
+        state.playRaf = requestAnimationFrame(tick);
+      };
+      state.playRaf = requestAnimationFrame(tick);
+      renderTimeline();
+    }
+
+    function togglePlay() {
+      if (state.playing) {
+        stopPlay();
+        renderTimeline();
+        return;
+      }
+      startPlayback({ mode: 'all' });
+    }
+
+    function stopPlay() {
+      state.playing = false;
+      state.soloAuditionTrackId = null;
+      state.playOffsetSec = 0;
+      state.beatStep = 0;
+      clearInterval(state.beatTimer);
+      cancelAnimationFrame(state.playRaf);
+      engine.stopAudioClips();
+      $('btn-play').textContent = '▶ Todas las pistas';
+      $('time-display').textContent = '00:00.0';
+      $('playhead').style.transform = 'translateX(220px)';
+    }
+
+    async function toggleRecord() {
+      if ($('studio-screen').classList.contains('hidden')) {
+        openProject(state.projects[0].id);
+      }
+      const btn = $('btn-rec');
+      try {
+        if (!recorder.recording) {
+          await recorder.start();
+          btn.classList.add('recording');
+          btn.textContent = '■ Grabando';
+        } else {
+          btn.classList.remove('recording');
+          btn.textContent = '● Rec';
+          const result = await recorder.stop();
+          if (!result) return;
+          const p = currentProject();
+          const trackId = uid();
+          const newTrack = {
+            id: trackId,
+            name: 'Grabación Mic',
+            type: 'audio',
+            instrument: null,
+            volume: 0.95,
+            pan: 0,
+            muted: false,
+            solo: false,
+            duration: result.durationSec
+          };
+          engine.createTrackChannel(newTrack.id, newTrack.volume);
+          if (result.decodedBuffer) {
+            engine.setAudioClip(trackId, result.decodedBuffer, 0);
+            peaksCache.set(trackId, WaveformRenderer.computePeaksChunked(result.decodedBuffer, 360));
+          }
+          p.tracks.push(newTrack);
+          p.updatedAt = Date.now();
+          saveProjects();
+          renderTimeline();
+          renderMixer();
+        }
+      } catch (err) {
+        btn.classList.remove('recording');
+        btn.textContent = '● Rec';
+        alert(err?.message || 'No se pudo iniciar la grabación de audio.');
+      }
+    }
+
+    function showDrawer(id) {
+      ['drawer-mixer', 'drawer-pianoroll', 'drawer-beat', 'drawer-ai'].forEach((d) => {
+        if (d === id) $(d).classList.toggle('hidden');
+        else $(d).classList.add('hidden');
+      });
+    }
+
+    function setupNewProjectModal() {
+      const box = $('new-inst-list');
+      box.innerHTML = '';
+      INSTRUMENT_CATALOG.forEach((inst, i) => {
+        const lbl = document.createElement('label');
+        lbl.className = 'inst-check';
+        lbl.innerHTML = `<input type="checkbox" value="${inst.key}" ${i < 2 ? 'checked' : ''} /> ${inst.label}`;
+        box.appendChild(lbl);
+      });
+    }
+
+    $('btn-home-account').onclick = () => {
+      if (cloudStore.session) {
+        cloudStore.signOut();
+        refreshAccountButton();
+        alert('Sesión cerrada.');
+        return;
+      }
+      const typedName = prompt('¿Cómo quieres que aparezca tu nombre de productor?', 'Productor Piña');
+      if (typedName === null) return;
+      cloudStore.signInGuest(typedName);
+      refreshAccountButton();
+      alert(`Sesión iniciada como ${cloudStore.session.name}.`);
+    };
+
+    $('btn-home-new').onclick = $('btn-hero-create').onclick = () => $('modal-new').classList.remove('hidden');
+    $('btn-confirm-new').onclick = () => {
+      const name = $('new-name').value.trim() || 'Proyecto Piña';
+      const bpm = Number($('new-bpm').value) || 120;
+      const sig = $('new-sig').value;
+      const key = $('new-key').value;
+      const insts = Array.from(document.querySelectorAll('#new-inst-list input:checked')).map((el) => el.value);
+      const p = makeProjectObject(name, bpm, sig, key, insts);
+      state.projects.unshift(p);
+      saveProjects();
+      $('modal-new').classList.add('hidden');
+      openProject(p.id);
+    };
+
+    document.querySelectorAll('[data-tpl]').forEach((card) => {
+      card.onclick = () => {
+        const t = card.dataset.tpl;
+        const map = {
+          regueton: ['Urbano 94', 94, '4/4', 'F Minor', ['electric_piano_1', 'electric_bass_finger']],
+          trap: ['Trap 140', 140, '4/4', 'A Minor', ['lead_synth', 'electric_bass_finger']],
+          balada: ['Acústico 84', 84, '4/4', 'G Major', ['acoustic_grand_piano', 'acoustic_guitar_nylon', 'string_ensemble_1']],
+          podcast: ['Podcast Voz', 120, '4/4', 'C Major', []]
+        };
+        const cfg = map[t];
+        const p = makeProjectObject(...cfg);
+        state.projects.unshift(p);
+        saveProjects();
+        openProject(p.id);
+      };
+    });
+
+    $('btn-hero-open-last').onclick = () => { if (state.projects[0]) openProject(state.projects[0].id); };
+    $('btn-refresh-projects').onclick = renderHome;
+    $('btn-go-home').onclick = () => { stopPlay(); $('studio-screen').classList.add('hidden'); $('home-screen').classList.remove('hidden'); renderHome(); };
+    $('btn-save-proj').onclick = async () => {
+      const p = currentProject();
+      if (p) {
+        p.updatedAt = Date.now();
+        const status = await cloudStore.syncProjectsToCloud(state.projects);
+        alert(status.synced ? 'Proyecto guardado y sincronizado en la nube.' : 'Proyecto guardado localmente.');
+      }
+    };
+    $('btn-play').onclick = togglePlay;
+    $('btn-stop').onclick = () => { stopPlay(); renderTimeline(); };
+    $('btn-rec').onclick = toggleRecord;
+    $('btn-toggle-mixer').onclick = () => showDrawer('drawer-mixer');
+    $('btn-toggle-beat').onclick = () => showDrawer('drawer-beat');
+    $('btn-toggle-pr').onclick = () => { populatePrSelect(); showDrawer('drawer-pianoroll'); };
+    $('btn-open-ai').onclick = () => showDrawer('drawer-ai');
+    $('btn-open-export').onclick = () => $('modal-export').classList.remove('hidden');
+    $('pr-track-select').onchange = (e) => { state.activePrTrackId = e.target.value; renderPianoRoll(); };
+    $('btn-pr-clear').onclick = () => {
+      const p = currentProject();
+      p.notes = p.notes.filter((n) => n.trackId !== state.activePrTrackId);
+      saveProjects(); renderPianoRoll();
+    };
+    $('btn-beat-clear').onclick = () => {
+      const p = currentProject();
+      p.beat.forEach((c) => c.steps.fill(false));
+      saveProjects(); renderBeat();
+    };
+
+    $('zoom-slider').oninput = (e) => { state.zoomPxPerSec = Number(e.target.value); renderTimeline(); };
+
+    $('btn-add-audio').onclick = () => {
+      const p = currentProject();
+      const t = { id: uid(), name: 'Audio ' + (p.tracks.length + 1), type: 'audio', instrument: null, volume: 0.9, pan: 0, muted: false, solo: false, duration: 10 };
+      p.tracks.push(t);
+      engine.createTrackChannel(t.id, t.volume);
+      saveProjects(); renderTimeline(); renderMixer();
+    };
+    $('btn-add-midi').onclick = () => {
+      const p = currentProject();
+      const inst = INSTRUMENT_CATALOG[p.tracks.length % INSTRUMENT_CATALOG.length];
+      const t = { id: uid(), name: inst.label, type: 'midi', instrument: inst.key, volume: 0.85, pan: 0, muted: false, solo: false, duration: 8 };
+      p.tracks.push(t);
+      engine.createTrackChannel(t.id, t.volume);
+      saveProjects(); renderTimeline(); renderMixer(); populatePrSelect();
+    };
+
+    $('btn-hero-import').onclick = $('btn-import-audio').onclick = () => $('audio-file-input').click();
+    $('audio-file-input').onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if ($('studio-screen').classList.contains('hidden')) openProject(state.projects[0].id);
+      engine.init();
+      const p = currentProject();
+      const buf = await file.arrayBuffer();
+      let dur = 10;
+      const trackId = uid();
+      engine.createTrackChannel(trackId, 0.9);
+      try {
+        const decoded = await engine.ctx.decodeAudioData(buf.slice(0));
+        dur = decoded.duration;
+        engine.setAudioClip(trackId, decoded, 0);
+        peaksCache.set(trackId, WaveformRenderer.computePeaksChunked(decoded, 420));
+      } catch {}
+      const t = { id: trackId, name: file.name.slice(0, 22), type: 'audio', instrument: null, volume: 0.9, pan: 0, muted: false, solo: false, duration: dur };
+      p.tracks.push(t);
+      saveProjects();
+      renderTimeline(); renderMixer();
+      e.target.value = '';
+    };
+
+    $('exp-gain').oninput = (e) => { $('exp-gain-val').textContent = e.target.value; };
+    $('btn-run-export').onclick = async () => {
+      const p = currentProject();
+      $('exp-status').textContent = 'Renderizando y masterizando...';
+      const { blob, ext } = await engine.renderProjectMaster({
+        bpm: p.bpm,
+        channels: p.beat,
+        notes: p.notes,
+        totalSteps: 16,
+        mastering: {
+          format: $('exp-format').value,
+          sampleRate: Number($('exp-rate').value),
+          gainDb: Number($('exp-gain').value),
+          normalize: $('exp-norm').checked,
+          lowCut: $('exp-lowcut').checked,
+          limiter: $('exp-limiter').checked
+        }
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${p.name.replace(/\s+/g, '_')}_master.${ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      $('exp-status').textContent = `Listo: ${a.download}`;
+    };
+
+    function replyAI(text) {
+      const q = text.toLowerCase();
+      if (q.includes('grab') || q.includes('micro') || q.includes('rec') || q.includes('escuch')) return 'Ahora al grabar o importar audio se guarda el AudioBuffer real y puedes escucharlo por pista con "▶ Escuchar" o todas juntas con "▶ Todas las pistas".';
+      if (q.includes('piano')) return 'En la barra de cada pista MIDI o dentro del Mixer pulsa el botón "Piano Roll" para abrirlo y cerrarlo.';
+      if (q.includes('export') || q.includes('master')) return 'Pulsa "Exportar" arriba a la derecha: puedes elegir WAV 16 o 24-bit, 44.1/48 kHz, ganancia, normalización, corte de graves y limitador.';
+      return 'Puedo ayudarte con escucha por pista o conjunta, grabación de audio, Piano Roll, ondas WebGL, exportación y sesión.';
+    }
+    $('btn-ai-send').onclick = () => {
+      const val = $('ai-input').value.trim();
+      if (!val) return;
+      const box = $('ai-msgs');
+      box.innerHTML += `<div class="ai-msg user">${val}</div>`;
+      box.innerHTML += `<div class="ai-msg bot">${replyAI(val)}</div>`;
+      box.scrollTop = box.scrollHeight;
+      $('ai-input').value = '';
+    };
+
+    document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => $(b.dataset.close).classList.add('hidden'));
+    document.querySelectorAll('[data-close-modal]').forEach((b) => b.onclick = () => $(b.dataset.closeModal).classList.add('hidden'));
+
+    loadProjects();
+    setupNewProjectModal();
+    renderHome();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  </script>
+</body>
+</html>
