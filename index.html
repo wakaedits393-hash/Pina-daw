@@ -167,7 +167,7 @@
 
     /* ---------- DRAWERS ---------- */
     .bottom-drawer {
-      height: 46vh; min-height: 250px; background: var(--bg-panel); border-top: 2px solid var(--border);
+      height: 48vh; min-height: 260px; background: var(--bg-panel); border-top: 2px solid var(--border);
       display: flex; flex-direction: column; z-index: 20;
     }
     .drawer-head {
@@ -179,11 +179,30 @@
     /* Mixer */
     .mixer-grid { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; height: 100%; }
     .mixer-strip {
-      min-width: 122px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 9px;
+      min-width: 132px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 9px;
       padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 7px;
     }
     .mixer-strip .st-name { font-size: 11px; font-weight: 700; text-align: center; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mixer-strip input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+    /* FX & Amp Rack */
+    .fx-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .fx-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .fx-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .fx-card-head strong { font-size: 13px; }
+    .fx-param { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
+    .fx-param input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .amp-stage {
+      background: #0e121b; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    }
+    .amp-stage img {
+      max-width: 100%; max-height: 170px; object-fit: contain; border-radius: 8px;
+      border: 1px solid rgba(255,191,0,0.28); background: #131824;
+    }
 
     /* Piano Roll */
     .pr-wrap { display: flex; flex-direction: column; gap: 4px; min-width: max-content; }
@@ -214,6 +233,10 @@
     }
     .tr-group { display: flex; align-items: center; gap: 6px; }
     .time-readout { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 14px; font-weight: 700; color: var(--accent); min-width: 68px; text-align: center; }
+    .countin-banner {
+      font-size: 12px; font-weight: 800; color: #111; background: var(--accent);
+      padding: 4px 10px; border-radius: 999px;
+    }
 
     /* ---------- MODALS ---------- */
     .modal-bg {
@@ -268,7 +291,7 @@
         <div class="hero-card">
           <div>
             <h1>Produce, mezcla y masteriza desde cualquier lugar</h1>
-            <p>Grabación de audio en vivo, reproducción real de stems, escucha por pista o todas juntas, forma de onda en WebGL/GLSL, Piano Roll y exportación con masterización.</p>
+            <p>Grabación de audio en vivo con monitoreo y metrónomo, escucha de otras pistas al grabar, FX (EQ, Distorsión, Compresor, Reverb), amplificador simulado, forma de onda en WebGL/GLSL, Piano Roll y exportación con masterización.</p>
           </div>
           <div class="cta-row">
             <button class="btn btn-primary" id="btn-hero-create">Crear proyecto ahora</button>
@@ -281,9 +304,9 @@
             <div class="stat-box"><div class="num" id="stat-proj-count">0</div><div class="lbl">Proyectos guardados</div></div>
             <div class="stat-box"><div class="num">6</div><div class="lbl">Instrumentos MIDI GM</div></div>
             <div class="stat-box"><div class="num">WAV</div><div class="lbl">Exportación 16 / 24-bit</div></div>
-            <div class="stat-box"><div class="num">GLSL</div><div class="lbl">Ondas aceleradas</div></div>
+            <div class="stat-box"><div class="num">FX + AMP</div><div class="lbl">EQ · Dist · Comp · Rev</div></div>
           </div>
-          <div style="font-size:11px;color:var(--muted);">Tip: usa <strong>Escuchar pista</strong> en un stem o <strong>Todas las pistas</strong> en el transporte.</div>
+          <div style="font-size:11px;color:var(--muted);">Al crear un proyecto nuevo empiezas directo con grabación de micrófono; los instrumentos MIDI se añaden o eligen después.</div>
         </div>
       </div>
 
@@ -334,6 +357,7 @@
             <input type="file" id="audio-file-input" accept="audio/*" class="hidden" />
           </div>
           <div class="cta-row" style="align-items:center;">
+            <span id="countin-indicator" class="countin-banner hidden">Cuenta: 4</span>
             <label style="font-size:11px;color:var(--muted);">Zoom:</label>
             <input type="range" id="zoom-slider" min="25" max="120" value="55" style="width:90px;accent-color:var(--accent);" />
           </div>
@@ -341,7 +365,7 @@
 
         <div class="timeline-scroll" id="timeline-scroll">
           <div class="ruler-row" id="ruler-row">
-            <div class="ruler-head">Pista / Volumen / MIDI</div>
+            <div class="ruler-head">Pista / Volumen / FX</div>
             <div class="ruler-ticks" id="ruler-ticks"></div>
           </div>
           <div id="playhead"></div>
@@ -357,6 +381,120 @@
         <button class="btn btn-sm" data-close="drawer-mixer">Cerrar</button>
       </div>
       <div class="drawer-body"><div class="mixer-grid" id="mixer-grid"></div></div>
+    </div>
+
+    <div id="drawer-fx" class="bottom-drawer hidden">
+      <div class="drawer-head">
+        <div class="cta-row" style="align-items:center;">
+          <strong>FX y Amplificador</strong>
+          <select id="fx-track-select" style="background:#0e1118;border:1px solid var(--border);color:var(--text);padding:4px 7px;border-radius:6px;font-size:12px;"></select>
+        </div>
+        <button class="btn btn-sm" id="btn-close-fx">Cerrar</button>
+      </div>
+      <div class="drawer-body">
+        <div class="fx-grid">
+          <!-- EQ -->
+          <div class="fx-card">
+            <div class="fx-card-head">
+              <strong>Ecualizador (EQ)</strong>
+              <label style="font-size:11px;"><input type="checkbox" id="fx-eq-enabled" checked /> Activo</label>
+            </div>
+            <div class="fx-param">
+              <span>Graves (120 Hz): <strong id="fx-eq-low-val">0 dB</strong></span>
+              <input type="range" id="fx-eq-low" min="-12" max="12" step="0.5" value="0" />
+            </div>
+            <div class="fx-param">
+              <span>Medios (1 kHz): <strong id="fx-eq-mid-val">0 dB</strong></span>
+              <input type="range" id="fx-eq-mid" min="-12" max="12" step="0.5" value="0" />
+            </div>
+            <div class="fx-param">
+              <span>Agudos (4.2 kHz): <strong id="fx-eq-high-val">0 dB</strong></span>
+              <input type="range" id="fx-eq-high" min="-12" max="12" step="0.5" value="0" />
+            </div>
+          </div>
+
+          <!-- Distorsión -->
+          <div class="fx-card">
+            <div class="fx-card-head">
+              <strong>Distorsión</strong>
+              <label style="font-size:11px;"><input type="checkbox" id="fx-dist-enabled" /> Activa</label>
+            </div>
+            <div class="fx-param">
+              <span>Drive: <strong id="fx-dist-drive-val">35</strong></span>
+              <input type="range" id="fx-dist-drive" min="5" max="120" step="1" value="35" />
+            </div>
+            <div class="fx-param">
+              <span>Mezcla Wet: <strong id="fx-dist-mix-val">50%</strong></span>
+              <input type="range" id="fx-dist-mix" min="0" max="100" step="1" value="50" />
+            </div>
+          </div>
+
+          <!-- Compresor -->
+          <div class="fx-card">
+            <div class="fx-card-head">
+              <strong>Compresor</strong>
+              <label style="font-size:11px;"><input type="checkbox" id="fx-comp-enabled" checked /> Activo</label>
+            </div>
+            <div class="fx-param">
+              <span>Threshold: <strong id="fx-comp-thresh-val">-24 dB</strong></span>
+              <input type="range" id="fx-comp-thresh" min="-48" max="0" step="1" value="-24" />
+            </div>
+            <div class="fx-param">
+              <span>Ratio: <strong id="fx-comp-ratio-val">4:1</strong></span>
+              <input type="range" id="fx-comp-ratio" min="1" max="12" step="0.5" value="4" />
+            </div>
+          </div>
+
+          <!-- Reverb -->
+          <div class="fx-card">
+            <div class="fx-card-head">
+              <strong>Reverb</strong>
+              <label style="font-size:11px;"><input type="checkbox" id="fx-rev-enabled" /> Activa</label>
+            </div>
+            <div class="fx-param">
+              <span>Mezcla: <strong id="fx-rev-mix-val">35%</strong></span>
+              <input type="range" id="fx-rev-mix" min="0" max="100" step="1" value="35" />
+            </div>
+            <div class="fx-param">
+              <span>Cola (Decay): <strong id="fx-rev-decay-val">2.0 s</strong></span>
+              <input type="range" id="fx-rev-decay" min="0.5" max="4.5" step="0.1" value="2.0" />
+            </div>
+          </div>
+
+          <!-- Amplificador Simulado + Imagen al abrirlo -->
+          <div class="fx-card" style="grid-column: span 2;">
+            <div class="fx-card-head">
+              <strong>Amplificador Simulado</strong>
+              <div class="cta-row" style="gap:6px;">
+                <button class="btn btn-sm" id="btn-toggle-amp-img" type="button">Mostrar / Ocultar Amp</button>
+                <label style="font-size:11px;"><input type="checkbox" id="fx-amp-enabled" /> Encender Amp</label>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="fx-param">
+                <span>Gain: <strong id="fx-amp-gain-val">65%</strong></span>
+                <input type="range" id="fx-amp-gain" min="0" max="100" step="1" value="65" />
+              </div>
+              <div class="fx-param">
+                <span>Gabinete (Lowpass): <strong id="fx-amp-cab-val">4800 Hz</strong></span>
+                <input type="range" id="fx-amp-cab" min="1800" max="9000" step="100" value="4800" />
+              </div>
+              <div class="fx-param">
+                <span>Tono Graves: <strong id="fx-amp-bass-val">+2 dB</strong></span>
+                <input type="range" id="fx-amp-bass" min="-10" max="10" step="0.5" value="2" />
+              </div>
+              <div class="fx-param">
+                <span>Tono Agudos: <strong id="fx-amp-treble-val">+2 dB</strong></span>
+                <input type="range" id="fx-amp-treble" min="-10" max="10" step="0.5" value="2" />
+              </div>
+            </div>
+            <div id="amp-image-box" class="amp-stage hidden">
+              <img id="amp-preview-img" class="hidden" alt="Amplificador simulado PIÑA DAW" />
+              <span style="font-size:11px;color:var(--muted);">Preamp + Tone Stack + Gabinete en tiempo real</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div id="drawer-pianoroll" class="bottom-drawer hidden">
@@ -389,7 +527,7 @@
       </div>
       <div class="drawer-body">
         <div class="ai-msgs" id="ai-msgs">
-          <div class="ai-msg bot">¡Hola! Soy el asistente de Piña DAW Alpha 0.0.3. Ahora los stems de audio grabados se reproducen de verdad y puedes escuchar pistas por separado o todas juntas.</div>
+          <div class="ai-msg bot">¡Hola! Soy el asistente de Piña DAW Alpha 0.0.3. Ahora tienes monitoreo de mic, metrónomo con cuenta previa, escucha de pistas al grabar, nuevo proyecto enfocado en mic, FX (EQ, Distorsión, Compresor, Reverb) y amplificador simulado con imagen al abrirlo.</div>
         </div>
         <div class="ai-input-row">
           <input type="text" id="ai-input" placeholder="Escribe tu duda..." />
@@ -404,21 +542,24 @@
         <button class="btn btn-sm" id="btn-stop">■</button>
         <button class="btn btn-primary btn-sm" id="btn-play">▶ Todas las pistas</button>
         <button class="btn btn-red btn-sm" id="btn-rec">● Rec</button>
+        <button class="btn btn-sm" id="btn-toggle-monitor" title="Monitorear entrada del micrófono">Mon: OFF</button>
+        <button class="btn btn-sm" id="btn-toggle-metronome" title="Activar/desactivar metrónomo y cuenta previa">Metro: ON</button>
         <div class="time-readout" id="time-display">00:00.0</div>
       </div>
       <div class="tr-group">
         <button class="btn btn-sm" id="btn-toggle-mixer">Mixer</button>
+        <button class="btn btn-sm" id="btn-toggle-fx">FX / Amp</button>
         <button class="btn btn-sm" id="btn-toggle-beat">Beat</button>
         <button class="btn btn-sm" id="btn-toggle-pr">Piano Roll</button>
       </div>
     </footer>
   </section>
 
-  <!-- ================= MODAL: NUEVO PROYECTO ================= -->
+  <!-- ================= MODAL: NUEVO PROYECTO (SOLO MIC INICIAL) ================= -->
   <div id="modal-new" class="modal-bg hidden">
     <div class="modal">
-      <h3>Nuevo proyecto</h3>
-      <div class="field"><label>Nombre del proyecto</label><input type="text" id="new-name" value="Mi Tema 01" /></div>
+      <h3>Nuevo proyecto (Audio Mic)</h3>
+      <div class="field"><label>Nombre del proyecto</label><input type="text" id="new-name" value="Toma Mic 01" /></div>
       <div class="grid-2">
         <div class="field"><label>BPM</label><input type="number" id="new-bpm" min="40" max="240" value="120" /></div>
         <div class="field"><label>Compás</label>
@@ -428,9 +569,8 @@
       <div class="field"><label>Tonalidad</label>
         <select id="new-key"><option>C Major</option><option>A Minor</option><option>G Major</option><option>F Minor</option><option>D Minor</option></select>
       </div>
-      <div class="field">
-        <label>Selecciona instrumentos MIDI iniciales:</label>
-        <div class="inst-checks" id="new-inst-list"></div>
+      <div style="font-size:12px;color:var(--muted);background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:10px;">
+        Se abrirá con una pista lista para grabar audio del micrófono. Podrás agregar o elegir instrumentos MIDI después desde <strong>+ Instrumento MIDI</strong> o el <strong>Piano Roll</strong>.
       </div>
       <div class="cta-row" style="justify-content:flex-end;">
         <button class="btn" data-close-modal="modal-new">Cancelar</button>
@@ -491,6 +631,26 @@
     const cloudStore = new CloudProjectStore({ endpointUrl: null });
     const peaksCache = new Map();
 
+    // Imagen SVG data URI por defecto para el amplificador simulado (se muestra al abrirlo)
+    const AMP_IMAGE_SRC = "data:image/svg+xml;utf8," + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" width="520" height="220" viewBox="0 0 520 220">
+        <rect x="10" y="10" width="500" height="200" rx="16" fill="#181d29" stroke="#ffbf00" stroke-width="2.5"/>
+        <rect x="24" y="24" width="472" height="58" rx="8" fill="#10131c" stroke="#2f3852"/>
+        <text x="40" y="50" fill="#ffbf00" font-family="sans-serif" font-size="16" font-weight="bold">PIÑA AMP MK-I</text>
+        <text x="40" y="69" fill="#9aa4bf" font-family="sans-serif" font-size="11">TUBE PREAMP · EQ · CABINET SIM</text>
+        <circle cx="240" cy="53" r="11" fill="#ffbf00"/>
+        <circle cx="280" cy="53" r="11" fill="#2b3348" stroke="#8e96ad"/>
+        <circle cx="320" cy="53" r="11" fill="#2b3348" stroke="#8e96ad"/>
+        <circle cx="360" cy="53" r="11" fill="#2b3348" stroke="#8e96ad"/>
+        <circle cx="455" cy="53" r="7" fill="#22c55e"/>
+        <rect x="24" y="94" width="472" height="102" rx="10" fill="#121621" stroke="#272f45"/>
+        <circle cx="145" cy="145" r="36" fill="#1b2130" stroke="#36415e" stroke-width="3"/>
+        <circle cx="145" cy="145" r="13" fill="#283147"/>
+        <circle cx="375" cy="145" r="36" fill="#1b2130" stroke="#36415e" stroke-width="3"/>
+        <circle cx="375" cy="145" r="13" fill="#283147"/>
+      </svg>
+    `);
+
     let state = {
       projects: [],
       currentId: null,
@@ -500,12 +660,158 @@
       playOffsetSec: 0,
       playRaf: null,
       beatTimer: null,
+      metroTimer: null,
       beatStep: 0,
       activePrTrackId: null,
-      soloAuditionTrackId: null
+      activeFxTrackId: null,
+      soloAuditionTrackId: null,
+      monitorEnabled: false,
+      metronomeEnabled: true,
+      monitorStream: null,
+      monitorSource: null,
+      monitorGain: null,
+      ampImgVisible: false,
+      fxByTrack: new Map()
     };
 
     const $ = (id) => document.getElementById(id);
+
+    function defaultFxSettings() {
+      return {
+        eqEnabled: true,
+        eqLow: 0,
+        eqMid: 0,
+        eqHigh: 0,
+        distEnabled: false,
+        distDrive: 35,
+        distMix: 50,
+        compEnabled: true,
+        compThreshold: -24,
+        compRatio: 4,
+        revEnabled: false,
+        revMix: 35,
+        revDecay: 2.0,
+        ampEnabled: false,
+        ampGain: 65,
+        ampCab: 4800,
+        ampBass: 2,
+        ampTreble: 2
+      };
+    }
+
+    function getTrackFxSettings(trackId) {
+      if (!state.fxByTrack.has(trackId)) {
+        state.fxByTrack.set(trackId, defaultFxSettings());
+      }
+      return state.fxByTrack.get(trackId);
+    }
+
+    function applyFxToTrack(trackId) {
+      const ch = engine.tracks?.get(trackId);
+      const fx = ch?.fx;
+      if (!fx) return;
+      const cfg = getTrackFxSettings(trackId);
+
+      if (typeof fx.setEq === 'function') {
+        fx.setEq({
+          low: cfg.eqEnabled ? cfg.eqLow : 0,
+          mid: cfg.eqEnabled ? cfg.eqMid : 0,
+          high: cfg.eqEnabled ? cfg.eqHigh : 0
+        });
+      }
+      if (typeof fx.setDistortion === 'function') {
+        fx.setDistortion(cfg.distEnabled, cfg.distDrive);
+        if (fx.wetGain && fx.dryGain && cfg.distEnabled) {
+          const wet = Math.max(0, Math.min(1, cfg.distMix / 100));
+          fx.wetGain.gain.value = Math.max(fx.wetGain.gain.value, wet * 0.6);
+        }
+      }
+      if (typeof fx.setCompressor === 'function') {
+        fx.setCompressor(cfg.compEnabled, cfg.compThreshold, cfg.compRatio);
+      }
+      if (typeof fx.setReverb === 'function') {
+        if (typeof fx.convolver !== 'undefined' && fx.ctx) {
+          fx.setReverb(cfg.revEnabled, cfg.revMix);
+        }
+      }
+      if (typeof fx.setAmp === 'function') {
+        fx.setAmp({
+          enabled: cfg.ampEnabled,
+          gain: cfg.ampGain / 100,
+          bass: cfg.ampBass,
+          mid: 1,
+          treble: cfg.ampTreble,
+          cabCutoff: cfg.ampCab,
+          mixPercent: 100
+        });
+      }
+    }
+
+    function playMetronomeClick(accent = false) {
+      if (!state.metronomeEnabled) return;
+      engine.init();
+      const now = engine.ctx.currentTime;
+      const osc = engine.ctx.createOscillator();
+      const gain = engine.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(accent ? 1320 : 880, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(accent ? 0.25 : 0.16, now + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.055);
+      osc.connect(gain);
+      gain.connect(engine.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.06);
+    }
+
+    async function runCountIn(beats = 4, bpm = 120) {
+      if (!state.metronomeEnabled || beats <= 0) return;
+      const intervalMs = (60 / Math.max(40, bpm)) * 1000;
+      const banner = $('countin-indicator');
+      banner.classList.remove('hidden');
+      for (let i = beats; i >= 1; i--) {
+        banner.textContent = `Cuenta: ${i}`;
+        playMetronomeClick(i === beats);
+        await new Promise((r) => setTimeout(r, intervalMs));
+      }
+      banner.classList.add('hidden');
+    }
+
+    async function setAudioMonitor(enabled) {
+      engine.init();
+      if (!enabled) {
+        state.monitorEnabled = false;
+        if (state.monitorGain) {
+          try { state.monitorGain.disconnect(); } catch {}
+          state.monitorGain = null;
+        }
+        if (state.monitorSource) {
+          try { state.monitorSource.disconnect(); } catch {}
+          state.monitorSource = null;
+        }
+        if (state.monitorStream) {
+          state.monitorStream.getTracks().forEach((tr) => tr.stop());
+          state.monitorStream = null;
+        }
+        $('btn-toggle-monitor').textContent = 'Mon: OFF';
+        return;
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      const src = engine.ctx.createMediaStreamSource(stream);
+      const gain = engine.ctx.createGain();
+      gain.gain.value = 0.7;
+      src.connect(gain);
+      gain.connect(engine.masterGain);
+
+      state.monitorStream = stream;
+      state.monitorSource = src;
+      state.monitorGain = gain;
+      state.monitorEnabled = true;
+      $('btn-toggle-monitor').textContent = 'Mon: ON';
+    }
 
     function refreshAccountButton() {
       const btn = $('btn-home-account');
@@ -516,7 +822,7 @@
     function loadProjects() {
       state.projects = cloudStore.loadLocalProjects();
       if (!state.projects.length) {
-        state.projects.push(makeProjectObject('Demo Alpha 0.0.3', 120, '4/4', 'C Major', ['acoustic_grand_piano', 'electric_bass_finger']));
+        state.projects.push(makeMicOnlyProject('Toma Mic 01', 120, '4/4', 'C Major'));
         saveProjects();
       }
     }
@@ -533,7 +839,29 @@
     }
     function uid() { return 'id_' + Math.random().toString(36).slice(2, 9); }
 
-    function makeProjectObject(name, bpm, sig, key, instKeys = []) {
+    // Proyecto nuevo enfocado en grabar audio del mic (sin instrumentos MIDI iniciales; se añaden luego)
+    function makeMicOnlyProject(name, bpm, sig, key) {
+      return {
+        id: uid(),
+        name,
+        bpm: Number(bpm) || 120,
+        sig,
+        key,
+        updatedAt: Date.now(),
+        tracks: [
+          { id: uid(), name: 'Micrófono', type: 'audio', instrument: null, volume: 0.95, pan: 0, muted: false, solo: false, duration: 8 }
+        ],
+        notes: [],
+        beat: [
+          { name: 'Kick', sound: 'kick', steps: Array(16).fill(false) },
+          { name: 'Snare', sound: 'snare', steps: Array(16).fill(false) },
+          { name: 'Hi-Hat', sound: 'hat', steps: Array(16).fill(false) },
+          { name: '808', sound: '808', steps: Array(16).fill(false) }
+        ]
+      };
+    }
+
+    function makeTemplateProject(name, bpm, sig, key, instKeys = []) {
       const tracks = [
         { id: uid(), name: 'Beat / Batería', type: 'drum', instrument: 'synth_drum', volume: 0.85, pan: 0, muted: false, solo: false, duration: 8 }
       ];
@@ -608,11 +936,15 @@
       $('studio-proj-name').textContent = p.name;
       $('studio-proj-meta').textContent = `${p.bpm} BPM · ${p.sig} · ${p.key}`;
       engine.init();
-      p.tracks.forEach((t) => engine.createTrackChannel(t.id, t.volume));
+      p.tracks.forEach((t) => {
+        engine.createTrackChannel(t.id, t.volume);
+        applyFxToTrack(t.id);
+      });
       renderTimeline();
       renderMixer();
       renderBeat();
       populatePrSelect();
+      populateFxSelect();
     }
 
     function renderTimeline() {
@@ -660,6 +992,7 @@
             <div class="track-btns">
               <button class="ms-btn ${t.muted ? 'active-m' : ''}" data-m="${t.id}">M</button>
               <button class="ms-btn ${t.solo ? 'active-s' : ''}" data-s="${t.id}">S</button>
+              <button class="ms-btn" data-fx="${t.id}">FX</button>
               ${t.type === 'audio' ? `<button class="ms-btn solo-play-btn" data-listen="${t.id}">${isAuditioning ? '■ Parar' : (hasAudioClip ? '▶ Escuchar' : 'Sin audio')}</button>` : ''}
               ${t.type === 'midi' ? `<button class="ms-btn pr-btn" data-pr="${t.id}">Piano Roll</button>` : ''}
               <button class="ms-btn" data-rm="${t.id}">✕</button>
@@ -680,6 +1013,8 @@
           renderer.render(peaksCache.get(t.id), [0.23, 0.51, 0.96, 0.92]);
         }
 
+        row.querySelector(`[data-fx="${t.id}"]`).onclick = () => openFxForTrack(t.id);
+
         const listenBtn = row.querySelector(`[data-listen="${t.id}"]`);
         if (listenBtn) {
           listenBtn.onclick = () => {
@@ -692,7 +1027,7 @@
               renderTimeline();
               return;
             }
-            startPlayback({ mode: 'single-audio', trackId: t.id });
+            startPlayback({ mode: 'single-audio', trackId: t.id, withCountIn: false });
           };
         }
 
@@ -700,7 +1035,7 @@
         if (clipEl && t.type === 'audio') {
           clipEl.onclick = () => {
             if (engine.audioClips.has(t.id)) {
-              startPlayback({ mode: 'single-audio', trackId: t.id });
+              startPlayback({ mode: 'single-audio', trackId: t.id, withCountIn: false });
             }
           };
         }
@@ -729,8 +1064,9 @@
           if (p.tracks.length <= 1) return;
           p.tracks = p.tracks.filter((x) => x.id !== t.id);
           peaksCache.delete(t.id);
+          state.fxByTrack.delete(t.id);
           engine.removeTrackChannel(t.id);
-          saveProjects(); renderTimeline(); renderMixer(); populatePrSelect();
+          saveProjects(); renderTimeline(); renderMixer(); populatePrSelect(); populateFxSelect();
         };
 
         container.appendChild(row);
@@ -753,6 +1089,7 @@
           <div class="track-btns" style="justify-content:center;">
             <button class="ms-btn ${t.muted ? 'active-m' : ''}" data-mm>M</button>
             <button class="ms-btn ${t.solo ? 'active-s' : ''}" data-ms>S</button>
+            <button class="ms-btn" data-fx-m>FX</button>
           </div>
           ${t.type === 'audio' ? `<button class="btn btn-sm" style="width:100%;justify-content:center;" data-solo-audio>Escuchar pista</button>` : ''}
           ${t.type === 'midi' ? `<button class="btn btn-sm" style="width:100%;justify-content:center;" data-open-pr>Piano Roll</button>` : ''}
@@ -764,6 +1101,7 @@
         };
         st.querySelector('[data-mm]').onclick = () => { t.muted = !t.muted; engine.setTrackMute(t.id, t.muted); renderMixer(); renderTimeline(); };
         st.querySelector('[data-ms]').onclick = () => { t.solo = !t.solo; engine.setTrackSolo(t.id, t.solo); renderMixer(); renderTimeline(); };
+        st.querySelector('[data-fx-m]').onclick = () => openFxForTrack(t.id);
         const soloAudioBtn = st.querySelector('[data-solo-audio]');
         if (soloAudioBtn) {
           soloAudioBtn.onclick = () => {
@@ -771,13 +1109,142 @@
               alert('Esta pista no tiene audio grabado o importado.');
               return;
             }
-            startPlayback({ mode: 'single-audio', trackId: t.id });
+            startPlayback({ mode: 'single-audio', trackId: t.id, withCountIn: false });
           };
         }
         const prB = st.querySelector('[data-open-pr]');
         if (prB) prB.onclick = () => openPianoRollForTrack(t.id);
         grid.appendChild(st);
       });
+    }
+
+    function populateFxSelect() {
+      const p = currentProject();
+      const sel = $('fx-track-select');
+      if (!p || !sel) return;
+      sel.innerHTML = '';
+      p.tracks.forEach((t) => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = `${t.name} (${t.type})`;
+        sel.appendChild(opt);
+      });
+      if (!state.activeFxTrackId || !p.tracks.some((x) => x.id === state.activeFxTrackId)) {
+        state.activeFxTrackId = p.tracks[0]?.id || null;
+      }
+      if (state.activeFxTrackId) sel.value = state.activeFxTrackId;
+      syncFxUiFromTrack();
+    }
+
+    function syncFxUiFromTrack() {
+      if (!state.activeFxTrackId) return;
+      const cfg = getTrackFxSettings(state.activeFxTrackId);
+      $('fx-eq-enabled').checked = cfg.eqEnabled;
+      $('fx-eq-low').value = cfg.eqLow;
+      $('fx-eq-mid').value = cfg.eqMid;
+      $('fx-eq-high').value = cfg.eqHigh;
+      $('fx-eq-low-val').textContent = `${cfg.eqLow} dB`;
+      $('fx-eq-mid-val').textContent = `${cfg.eqMid} dB`;
+      $('fx-eq-high-val').textContent = `${cfg.eqHigh} dB`;
+
+      $('fx-dist-enabled').checked = cfg.distEnabled;
+      $('fx-dist-drive').value = cfg.distDrive;
+      $('fx-dist-mix').value = cfg.distMix;
+      $('fx-dist-drive-val').textContent = `${cfg.distDrive}`;
+      $('fx-dist-mix-val').textContent = `${cfg.distMix}%`;
+
+      $('fx-comp-enabled').checked = cfg.compEnabled;
+      $('fx-comp-thresh').value = cfg.compThreshold;
+      $('fx-comp-ratio').value = cfg.compRatio;
+      $('fx-comp-thresh-val').textContent = `${cfg.compThreshold} dB`;
+      $('fx-comp-ratio-val').textContent = `${cfg.compRatio}:1`;
+
+      $('fx-rev-enabled').checked = cfg.revEnabled;
+      $('fx-rev-mix').value = cfg.revMix;
+      $('fx-rev-decay').value = cfg.revDecay;
+      $('fx-rev-mix-val').textContent = `${cfg.revMix}%`;
+      $('fx-rev-decay-val').textContent = `${cfg.revDecay} s`;
+
+      $('fx-amp-enabled').checked = cfg.ampEnabled;
+      $('fx-amp-gain').value = cfg.ampGain;
+      $('fx-amp-cab').value = cfg.ampCab;
+      $('fx-amp-bass').value = cfg.ampBass;
+      $('fx-amp-treble').value = cfg.ampTreble;
+      $('fx-amp-gain-val').textContent = `${cfg.ampGain}%`;
+      $('fx-amp-cab-val').textContent = `${cfg.ampCab} Hz`;
+      $('fx-amp-bass-val').textContent = `${cfg.ampBass > 0 ? '+' : ''}${cfg.ampBass} dB`;
+      $('fx-amp-treble-val').textContent = `${cfg.ampTreble > 0 ? '+' : ''}${cfg.ampTreble} dB`;
+    }
+
+    function setAmpImageVisible(visible) {
+      state.ampImgVisible = visible;
+      const box = $('amp-image-box');
+      const img = $('amp-preview-img');
+      if (!box || !img) return;
+      if (visible) {
+        if (!img.getAttribute('src')) img.src = AMP_IMAGE_SRC;
+        img.classList.remove('hidden');
+        box.classList.remove('hidden');
+      } else {
+        img.classList.add('hidden');
+        box.classList.add('hidden');
+      }
+    }
+
+    function openFxForTrack(trackId) {
+      state.activeFxTrackId = trackId;
+      populateFxSelect();
+      showDrawer('drawer-fx');
+      if (!$('drawer-fx').classList.contains('hidden')) {
+        setAmpImageVisible(true);
+      }
+    }
+
+    function bindFxControls() {
+      $('fx-track-select').onchange = (e) => {
+        state.activeFxTrackId = e.target.value;
+        syncFxUiFromTrack();
+      };
+
+      const onChange = (fn) => () => {
+        if (!state.activeFxTrackId) return;
+        const cfg = getTrackFxSettings(state.activeFxTrackId);
+        fn(cfg);
+        syncFxUiFromTrack();
+        applyFxToTrack(state.activeFxTrackId);
+      };
+
+      $('fx-eq-enabled').onchange = onChange((c) => { c.eqEnabled = $('fx-eq-enabled').checked; });
+      $('fx-eq-low').oninput = onChange((c) => { c.eqLow = Number($('fx-eq-low').value); });
+      $('fx-eq-mid').oninput = onChange((c) => { c.eqMid = Number($('fx-eq-mid').value); });
+      $('fx-eq-high').oninput = onChange((c) => { c.eqHigh = Number($('fx-eq-high').value); });
+
+      $('fx-dist-enabled').onchange = onChange((c) => { c.distEnabled = $('fx-dist-enabled').checked; });
+      $('fx-dist-drive').oninput = onChange((c) => { c.distDrive = Number($('fx-dist-drive').value); });
+      $('fx-dist-mix').oninput = onChange((c) => { c.distMix = Number($('fx-dist-mix').value); });
+
+      $('fx-comp-enabled').onchange = onChange((c) => { c.compEnabled = $('fx-comp-enabled').checked; });
+      $('fx-comp-thresh').oninput = onChange((c) => { c.compThreshold = Number($('fx-comp-thresh').value); });
+      $('fx-comp-ratio').oninput = onChange((c) => { c.compRatio = Number($('fx-comp-ratio').value); });
+
+      $('fx-rev-enabled').onchange = onChange((c) => { c.revEnabled = $('fx-rev-enabled').checked; });
+      $('fx-rev-mix').oninput = onChange((c) => { c.revMix = Number($('fx-rev-mix').value); });
+      $('fx-rev-decay').oninput = onChange((c) => { c.revDecay = Number($('fx-rev-decay').value); });
+
+      $('fx-amp-enabled').onchange = onChange((c) => {
+        c.ampEnabled = $('fx-amp-enabled').checked;
+        if (c.ampEnabled) setAmpImageVisible(true);
+      });
+      $('fx-amp-gain').oninput = onChange((c) => { c.ampGain = Number($('fx-amp-gain').value); });
+      $('fx-amp-cab').oninput = onChange((c) => { c.ampCab = Number($('fx-amp-cab').value); });
+      $('fx-amp-bass').oninput = onChange((c) => { c.ampBass = Number($('fx-amp-bass').value); });
+      $('fx-amp-treble').oninput = onChange((c) => { c.ampTreble = Number($('fx-amp-treble').value); });
+
+      $('btn-toggle-amp-img').onclick = () => setAmpImageVisible(!state.ampImgVisible);
+      $('btn-close-fx').onclick = () => {
+        setAmpImageVisible(false);
+        $('drawer-fx').classList.add('hidden');
+      };
     }
 
     const PR_NOTES = [72, 71, 69, 67, 65, 64, 62, 60, 59, 57, 55, 53, 52, 50, 48];
@@ -788,7 +1255,7 @@
       sel.innerHTML = '';
       const midiTracks = p.tracks.filter((t) => t.type === 'midi');
       if (!midiTracks.length) {
-        sel.innerHTML = '<option value="">(Sin pistas MIDI)</option>';
+        sel.innerHTML = '<option value="">(Sin pistas MIDI — usa + Instrumento MIDI)</option>';
         return;
       }
       midiTracks.forEach((t) => {
@@ -813,7 +1280,7 @@
       const grid = $('pr-grid');
       grid.innerHTML = '';
       const track = p?.tracks.find((t) => t.id === state.activePrTrackId);
-      if (!track) { grid.innerHTML = '<div style="font-size:12px;color:var(--muted);">Crea o selecciona una pista MIDI.</div>'; return; }
+      if (!track) { grid.innerHTML = '<div style="font-size:12px;color:var(--muted);">Añade una pista con "+ Instrumento MIDI" para usar el Piano Roll.</div>'; return; }
 
       PR_NOTES.forEach((midi) => {
         const row = document.createElement('div');
@@ -875,12 +1342,16 @@
       });
     }
 
-    function startPlayback({ mode = 'all', trackId = null } = {}) {
+    async function startPlayback({ mode = 'all', trackId = null, withCountIn = true } = {}) {
       engine.init();
       const p = currentProject();
       if (!p) return;
 
       stopPlay();
+      if (withCountIn && state.metronomeEnabled) {
+        await runCountIn(4, p.bpm);
+      }
+
       state.playing = true;
       state.soloAuditionTrackId = mode === 'single-audio' ? trackId : null;
       state.playStartCtxTime = engine.ctx.currentTime - state.playOffsetSec;
@@ -891,8 +1362,13 @@
       } else {
         engine.playAudioClips({ fromSec: state.playOffsetSec });
         const stepMs = (60 / p.bpm / 4) * 1000;
+        const beatsPerBar = parseInt(p.sig?.split('/')[0], 10) || 4;
         state.beatTimer = setInterval(() => {
           const s = state.beatStep % 16;
+          if (s % 4 === 0 && state.metronomeEnabled) {
+            const beatIndex = Math.floor(s / 4);
+            playMetronomeClick(beatIndex % beatsPerBar === 0);
+          }
           p.beat.forEach((ch) => {
             if (ch.steps[s]) engine.instruments.playDrum(engine.masterGain, ch.sound, 0.85);
           });
@@ -925,7 +1401,7 @@
         renderTimeline();
         return;
       }
-      startPlayback({ mode: 'all' });
+      startPlayback({ mode: 'all', withCountIn: false });
     }
 
     function stopPlay() {
@@ -934,6 +1410,7 @@
       state.playOffsetSec = 0;
       state.beatStep = 0;
       clearInterval(state.beatTimer);
+      clearInterval(state.metroTimer);
       cancelAnimationFrame(state.playRaf);
       engine.stopAudioClips();
       $('btn-play').textContent = '▶ Todas las pistas';
@@ -945,18 +1422,26 @@
       if ($('studio-screen').classList.contains('hidden')) {
         openProject(state.projects[0].id);
       }
+      const p = currentProject();
       const btn = $('btn-rec');
       try {
         if (!recorder.recording) {
+          if (state.metronomeEnabled) {
+            await runCountIn(4, p.bpm);
+          }
           await recorder.start();
+          // Reproducir las demás pistas mientras se graba
+          if (!state.playing) {
+            startPlayback({ mode: 'all', withCountIn: false });
+          }
           btn.classList.add('recording');
           btn.textContent = '■ Grabando';
         } else {
           btn.classList.remove('recording');
           btn.textContent = '● Rec';
           const result = await recorder.stop();
+          stopPlay();
           if (!result) return;
-          const p = currentProject();
           const trackId = uid();
           const newTrack = {
             id: trackId,
@@ -970,6 +1455,7 @@
             duration: result.durationSec
           };
           engine.createTrackChannel(newTrack.id, newTrack.volume);
+          applyFxToTrack(newTrack.id);
           if (result.decodedBuffer) {
             engine.setAudioClip(trackId, result.decodedBuffer, 0);
             peaksCache.set(trackId, WaveformRenderer.computePeaksChunked(result.decodedBuffer, 360));
@@ -979,6 +1465,7 @@
           saveProjects();
           renderTimeline();
           renderMixer();
+          populateFxSelect();
         }
       } catch (err) {
         btn.classList.remove('recording');
@@ -988,21 +1475,16 @@
     }
 
     function showDrawer(id) {
-      ['drawer-mixer', 'drawer-pianoroll', 'drawer-beat', 'drawer-ai'].forEach((d) => {
+      ['drawer-mixer', 'drawer-fx', 'drawer-pianoroll', 'drawer-beat', 'drawer-ai'].forEach((d) => {
         if (d === id) $(d).classList.toggle('hidden');
         else $(d).classList.add('hidden');
       });
-    }
-
-    function setupNewProjectModal() {
-      const box = $('new-inst-list');
-      box.innerHTML = '';
-      INSTRUMENT_CATALOG.forEach((inst, i) => {
-        const lbl = document.createElement('label');
-        lbl.className = 'inst-check';
-        lbl.innerHTML = `<input type="checkbox" value="${inst.key}" ${i < 2 ? 'checked' : ''} /> ${inst.label}`;
-        box.appendChild(lbl);
-      });
+      if (id === 'drawer-fx' && !$('drawer-fx').classList.contains('hidden')) {
+        populateFxSelect();
+        setAmpImageVisible(true);
+      } else if (id !== 'drawer-fx') {
+        setAmpImageVisible(false);
+      }
     }
 
     $('btn-home-account').onclick = () => {
@@ -1021,12 +1503,11 @@
 
     $('btn-home-new').onclick = $('btn-hero-create').onclick = () => $('modal-new').classList.remove('hidden');
     $('btn-confirm-new').onclick = () => {
-      const name = $('new-name').value.trim() || 'Proyecto Piña';
+      const name = $('new-name').value.trim() || 'Toma Mic 01';
       const bpm = Number($('new-bpm').value) || 120;
       const sig = $('new-sig').value;
       const key = $('new-key').value;
-      const insts = Array.from(document.querySelectorAll('#new-inst-list input:checked')).map((el) => el.value);
-      const p = makeProjectObject(name, bpm, sig, key, insts);
+      const p = makeMicOnlyProject(name, bpm, sig, key);
       state.projects.unshift(p);
       saveProjects();
       $('modal-new').classList.add('hidden');
@@ -1043,7 +1524,7 @@
           podcast: ['Podcast Voz', 120, '4/4', 'C Major', []]
         };
         const cfg = map[t];
-        const p = makeProjectObject(...cfg);
+        const p = makeTemplateProject(...cfg);
         state.projects.unshift(p);
         saveProjects();
         openProject(p.id);
@@ -1052,7 +1533,14 @@
 
     $('btn-hero-open-last').onclick = () => { if (state.projects[0]) openProject(state.projects[0].id); };
     $('btn-refresh-projects').onclick = renderHome;
-    $('btn-go-home').onclick = () => { stopPlay(); $('studio-screen').classList.add('hidden'); $('home-screen').classList.remove('hidden'); renderHome(); };
+    $('btn-go-home').onclick = async () => {
+      stopPlay();
+      await setAudioMonitor(false);
+      setAmpImageVisible(false);
+      $('studio-screen').classList.add('hidden');
+      $('home-screen').classList.remove('hidden');
+      renderHome();
+    };
     $('btn-save-proj').onclick = async () => {
       const p = currentProject();
       if (p) {
@@ -1064,7 +1552,19 @@
     $('btn-play').onclick = togglePlay;
     $('btn-stop').onclick = () => { stopPlay(); renderTimeline(); };
     $('btn-rec').onclick = toggleRecord;
+    $('btn-toggle-monitor').onclick = async () => {
+      try {
+        await setAudioMonitor(!state.monitorEnabled);
+      } catch (err) {
+        alert(err?.message || 'No se pudo activar el monitoreo del micrófono.');
+      }
+    };
+    $('btn-toggle-metronome').onclick = () => {
+      state.metronomeEnabled = !state.metronomeEnabled;
+      $('btn-toggle-metronome').textContent = state.metronomeEnabled ? 'Metro: ON' : 'Metro: OFF';
+    };
     $('btn-toggle-mixer').onclick = () => showDrawer('drawer-mixer');
+    $('btn-toggle-fx').onclick = () => showDrawer('drawer-fx');
     $('btn-toggle-beat').onclick = () => showDrawer('drawer-beat');
     $('btn-toggle-pr').onclick = () => { populatePrSelect(); showDrawer('drawer-pianoroll'); };
     $('btn-open-ai').onclick = () => showDrawer('drawer-ai');
@@ -1088,7 +1588,8 @@
       const t = { id: uid(), name: 'Audio ' + (p.tracks.length + 1), type: 'audio', instrument: null, volume: 0.9, pan: 0, muted: false, solo: false, duration: 10 };
       p.tracks.push(t);
       engine.createTrackChannel(t.id, t.volume);
-      saveProjects(); renderTimeline(); renderMixer();
+      applyFxToTrack(t.id);
+      saveProjects(); renderTimeline(); renderMixer(); populateFxSelect();
     };
     $('btn-add-midi').onclick = () => {
       const p = currentProject();
@@ -1096,7 +1597,8 @@
       const t = { id: uid(), name: inst.label, type: 'midi', instrument: inst.key, volume: 0.85, pan: 0, muted: false, solo: false, duration: 8 };
       p.tracks.push(t);
       engine.createTrackChannel(t.id, t.volume);
-      saveProjects(); renderTimeline(); renderMixer(); populatePrSelect();
+      applyFxToTrack(t.id);
+      saveProjects(); renderTimeline(); renderMixer(); populatePrSelect(); populateFxSelect();
     };
 
     $('btn-hero-import').onclick = $('btn-import-audio').onclick = () => $('audio-file-input').click();
@@ -1110,6 +1612,7 @@
       let dur = 10;
       const trackId = uid();
       engine.createTrackChannel(trackId, 0.9);
+      applyFxToTrack(trackId);
       try {
         const decoded = await engine.ctx.decodeAudioData(buf.slice(0));
         dur = decoded.duration;
@@ -1119,7 +1622,7 @@
       const t = { id: trackId, name: file.name.slice(0, 22), type: 'audio', instrument: null, volume: 0.9, pan: 0, muted: false, solo: false, duration: dur };
       p.tracks.push(t);
       saveProjects();
-      renderTimeline(); renderMixer();
+      renderTimeline(); renderMixer(); populateFxSelect();
       e.target.value = '';
     };
 
@@ -1152,10 +1655,19 @@
 
     function replyAI(text) {
       const q = text.toLowerCase();
-      if (q.includes('grab') || q.includes('micro') || q.includes('rec') || q.includes('escuch')) return 'Ahora al grabar o importar audio se guarda el AudioBuffer real y puedes escucharlo por pista con "▶ Escuchar" o todas juntas con "▶ Todas las pistas".';
-      if (q.includes('piano')) return 'En la barra de cada pista MIDI o dentro del Mixer pulsa el botón "Piano Roll" para abrirlo y cerrarlo.';
-      if (q.includes('export') || q.includes('master')) return 'Pulsa "Exportar" arriba a la derecha: puedes elegir WAV 16 o 24-bit, 44.1/48 kHz, ganancia, normalización, corte de graves y limitador.';
-      return 'Puedo ayudarte con escucha por pista o conjunta, grabación de audio, Piano Roll, ondas WebGL, exportación y sesión.';
+      if (q.includes('grab') || q.includes('micro') || q.includes('rec') || q.includes('escuch') || q.includes('metro')) {
+        return 'Puedes usar Mon: ON/OFF para monitorear el mic, Metro: ON/OFF para cuenta previa y clic de metrónomo, y al grabar suenan las demás pistas.';
+      }
+      if (q.includes('amp') || q.includes('fx') || q.includes('eq') || q.includes('dist') || q.includes('comp') || q.includes('reverb')) {
+        return 'Abre "FX / Amp" o pulsa "FX" en una pista para ajustar EQ, Distorsión, Compresor, Reverb y el amplificador simulado (que muestra su imagen al abrirse).';
+      }
+      if (q.includes('piano') || q.includes('midi')) {
+        return 'Al crear un proyecto nuevo empiezas solo con grabación de mic; cuando quieras, pulsa "+ Instrumento MIDI" y abre el Piano Roll.';
+      }
+      if (q.includes('export') || q.includes('master')) {
+        return 'Pulsa "Exportar" arriba a la derecha: puedes elegir WAV 16 o 24-bit, 44.1/48 kHz, ganancia, normalización, corte de graves y limitador.';
+      }
+      return 'Puedo ayudarte con monitoreo, metrónomo, grabación con otras pistas, nuevo proyecto de mic, FX, amplificador simulado, Piano Roll y exportación.';
     }
     $('btn-ai-send').onclick = () => {
       const val = $('ai-input').value.trim();
@@ -1167,11 +1679,14 @@
       $('ai-input').value = '';
     };
 
-    document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => $(b.dataset.close).classList.add('hidden'));
+    document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => {
+      if (b.dataset.close === 'drawer-fx') setAmpImageVisible(false);
+      $(b.dataset.close).classList.add('hidden');
+    });
     document.querySelectorAll('[data-close-modal]').forEach((b) => b.onclick = () => $(b.dataset.closeModal).classList.add('hidden'));
 
+    bindFxControls();
     loadProjects();
-    setupNewProjectModal();
     renderHome();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   </script>
