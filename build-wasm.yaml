@@ -1,0 +1,38 @@
+name: Build PIÑA DAW WebAssembly
+
+on:
+  workflow_dispatch: # Permite lanzarlo a mano desde GitHub cuando quieras ahorrar minutos
+  push:
+    paths:
+      - "pina_dsp/**"
+      - ".github/workflows/build-wasm.yml"
+
+jobs:
+  build-wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Emscripten SDK (en el runner remoto)
+        uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: "5.0.1"
+
+      - name: Compilar DSP a WebAssembly
+        run: |
+          mkdir -p build-wasm
+          emcc -O2 -std=c++17 pina_dsp/mezcla.cpp \
+            -sMODULARIZE=1 \
+            -sEXPORT_NAME="createPinaDsp" \
+            -sEXPORTED_FUNCTIONS="['_malloc','_free']" \
+            -sEXPORTED_RUNTIME_METHODS="['HEAPF32']" \
+            -o build-wasm/pina_dsp.js
+
+      - name: Subir artefactos (.wasm y .js)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pina-dsp-wasm
+          path: |
+            build-wasm/pina_dsp.js
+            build-wasm/pina_dsp.wasm
