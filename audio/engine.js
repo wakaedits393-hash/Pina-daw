@@ -1,4 +1,4 @@
-// audio/engine.js — Motor central Web Audio, grabación PCM de alta calidad y exportación WAV para PIÑA DAW
+// audio/engine.js — Motor Web Audio, grabación PCM, masterización y exportación multi-formato (Alpha 0.0.2)
 import { EffectsChain } from './effects.js';
 import { InstrumentLibrary } from './instruments.js';
 
@@ -27,9 +27,7 @@ export class PinaAudioEngine {
 
       this.instruments = new InstrumentLibrary(this.ctx);
     }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume();
-    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
     return this.ctx;
   }
 
@@ -104,51 +102,90 @@ export class PinaAudioEngine {
     return ch.fx.input;
   }
 
-  // Convierte un Float32Array PCM en un Blob WAV de 16 bits sin compresión (alta fidelidad)
-  pcmToWavBlob(samples, sampleRate = 48000) {
+  // Normalización y ganancia simple para masterización
+  applyMasteringBuffer(samples, { normalize = true, gainDb = 0 } = {}) {
+    const out = new Float32Array(samples.length);
+    const linGain = Math.pow(10, gainDb / 20);
+    let maxPeak = 0;
+
+    for (let i = 0; i < samples.length; i++) {
+      const v = samples[i] * linGain;
+      out[i] = v;
+      if (Math.abs(v) > maxPeak) maxPeak = Math.abs(v);
+    }
+
+    if (normalize && maxPeak > 0.001) {
+      const target = 0.96;
+      const scale = target / maxPeak;
+      for (let i = 0; i < out.length; i++) out[i] = Math.max(-1, Math.min(1, out[i] * scale));
+    } else {
+      for (let i = 0; i < out.length; i++) out[i] = Math.max(-1, Math.min(1, out[i]));
+    }
+    return out;
+  }
+
+  pcmToWavBlob(samples, sampleRate = 48000, bitDepth = 16) {
+    const bytesPerSample = bitDepth === 24 ? 3 : 2;
     const numSamples = samples.length;
-    const buffer = new ArrayBuffer(44 + numSamples * 2);
+    const buffer = new ArrayBuffer(44 + numSamples * bytesPerSample);
     const view = new DataView(buffer);
 
-    const writeString = (offset, str) => {
-      for (let i = 0; i < str.length; i++) {
-        view.setUint8(offset + i, str.charCodeAt(i));
-      }
+    const writeStr = (offset, str) => {
+      for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
     };
 
-    writeString(0, 'RIFF');
-    view.setUint32(4, 36 + numSamples * 2, true);
-    writeString(8, 'WAVE');
-    writeString(12, 'fmt ');
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + numSamples * bytesPerSample, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
     view.setUint32(16, 16, true);
-    view.setUint16(20, 1, true); // PCM
-    view.setUint16(22, 1, true); // Mono
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
     view.setUint32(24, sampleRate, true);
-    view.setUint32(28, sampleRate * 2, true);
-    view.setUint16(32, 2, true);
-    view.setUint16(34, 16, true);
-    writeString(36, 'data');
-    view.setUint32(40, numSamples * 2, true);
+    view.setUint32(28, sampleRate * bytesPerSample, true);
+    view.setUint16(32, bytesPerSample, true);
+    view.setUint16(34, bitDepth, true);
+    writeStr(36, 'data');
+    view.setUint32(40, numSamples * bytesPerSample, true);
 
     let offset = 44;
     for (let i = 0; i < numSamples; i++) {
-      const clamped = Math.max(-1, Math.min(1, samples[i]));
-      const int16 = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
-      view.setInt16(offset, int16, true);
-      offset += 2;
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      if (bitDepth === 24) {
+        const val = s < 0 ? Math.round(s * 0x800000) : Math.round(s * 0x7fffff);
+        view.setUint8(offset, val & 0xff);
+        view.setUint8(offset + 1, (val >> 8) & 0xff);
+        view.setUint8(offset + 2, (val >> 16) & 0xff);
+        offset += 3;
+      } else {
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        offset += 2;
+      }
     }
-
     return new Blob([buffer], { type: 'audio/wav' });
   }
 
-  // Renderiza un patrón de secuenciador + notas de piano roll a WAV real
-  async renderProjectWav({ bpm = 120, channels = [], notes = [], totalSteps = 16 }) {
-    const sampleRate = 44100;
+  async renderProjectMaster({ bpm = 120, channels = [], notes = [], totalSteps = 16, mastering = {} }) {
+    const sampleRate = mastering.sampleRate || 44100;
     const stepSec = 60 / bpm / 4;
     const durationSec = Math.max(2, totalSteps * stepSec + 0.5);
     const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const offline = new OfflineCtx(1, Math.ceil(sampleRate * durationSec), sampleRate);
     const offlineInst = new InstrumentLibrary(offline);
+
+    // Master chain en offline
+    const masterBus = offline.createGain();
+    const hpFilter = offline.createBiquadFilter();
+    hpFilter.type = 'highpass';
+    hpFilter.frequency.value = mastering.lowCut ? 80 : 20;
+
+    const limiter = offline.createDynamicsCompressor();
+    limiter.threshold.value = mastering.limiter ? -3.0 : 0;
+    limiter.ratio.value = mastering.limiter ? 8 : 1;
+
+    masterBus.connect(hpFilter);
+    hpFilter.connect(limiter);
+    limiter.connect(offline.destination);
 
     for (let step = 0; step < totalSteps; step++) {
       const t = step * stepSec;
@@ -161,37 +198,29 @@ export class PinaAudioEngine {
           osc.frequency.exponentialRampToValueAtTime(36, t + 0.16);
           gain.gain.setValueAtTime(0.8, t);
           gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-          osc.connect(gain);
-          gain.connect(offline.destination);
-          osc.start(t);
-          osc.stop(t + 0.22);
+          osc.connect(gain); gain.connect(masterBus);
+          osc.start(t); osc.stop(t + 0.22);
         } else if (ch.sound === 'snare') {
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(210, t);
           gain.gain.setValueAtTime(0.4, t);
           gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-          osc.connect(gain);
-          gain.connect(offline.destination);
-          osc.start(t);
-          osc.stop(t + 0.14);
+          osc.connect(gain); gain.connect(masterBus);
+          osc.start(t); osc.stop(t + 0.14);
         } else if (ch.sound === 'hat') {
           osc.type = 'square';
           osc.frequency.setValueAtTime(6500, t);
           gain.gain.setValueAtTime(0.14, t);
           gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-          osc.connect(gain);
-          gain.connect(offline.destination);
-          osc.start(t);
-          osc.stop(t + 0.06);
+          osc.connect(gain); gain.connect(masterBus);
+          osc.start(t); osc.stop(t + 0.06);
         } else {
           osc.type = 'sawtooth';
           osc.frequency.setValueAtTime(65.4, t);
           gain.gain.setValueAtTime(0.5, t);
           gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-          osc.connect(gain);
-          gain.connect(offline.destination);
-          osc.start(t);
-          osc.stop(t + 0.3);
+          osc.connect(gain); gain.connect(masterBus);
+          osc.start(t); osc.stop(t + 0.3);
         }
       });
     }
@@ -207,13 +236,18 @@ export class PinaAudioEngine {
       gain.gain.setValueAtTime(0.001, t);
       gain.gain.linearRampToValueAtTime(0.55, t + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      osc.connect(gain);
-      gain.connect(offline.destination);
-      osc.start(t);
-      osc.stop(t + dur + 0.04);
+      osc.connect(gain); gain.connect(masterBus);
+      osc.start(t); osc.stop(t + dur + 0.04);
     });
 
     const rendered = await offline.startRendering();
-    return this.pcmToWavBlob(rendered.getChannelData(0), sampleRate);
+    const mastered = this.applyMasteringBuffer(rendered.getChannelData(0), {
+      normalize: mastering.normalize !== false,
+      gainDb: Number(mastering.gainDb || 0)
+    });
+
+    const format = mastering.format || 'wav16';
+    if (format === 'wav24') return { blob: this.pcmToWavBlob(mastered, sampleRate, 24), ext: 'wav' };
+    return { blob: this.pcmToWavBlob(mastered, sampleRate, 16), ext: 'wav' };
   }
 }

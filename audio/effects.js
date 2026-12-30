@@ -1,4 +1,4 @@
-// audio/effects.js — Cadena de efectos Web Audio para PIÑA DAW
+// audio/effects.js — Cadena de efectos Web Audio para PIÑA DAW (Alpha 0.0.2)
 export function createReverbImpulse(ctx, seconds = 2.0, decay = 2.6) {
   const rate = ctx.sampleRate || 48000;
   const length = Math.max(1, Math.floor(rate * seconds));
