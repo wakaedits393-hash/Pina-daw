@@ -102,7 +102,6 @@ export class PinaAudioEngine {
     return ch.fx.input;
   }
 
-  // Normalización y ganancia simple para masterización
   applyMasteringBuffer(samples, { normalize = true, gainDb = 0 } = {}) {
     const out = new Float32Array(samples.length);
     const linGain = Math.pow(10, gainDb / 20);
@@ -173,7 +172,6 @@ export class PinaAudioEngine {
     const offline = new OfflineCtx(1, Math.ceil(sampleRate * durationSec), sampleRate);
     const offlineInst = new InstrumentLibrary(offline);
 
-    // Master chain en offline
     const masterBus = offline.createGain();
     const hpFilter = offline.createBiquadFilter();
     hpFilter.type = 'highpass';
