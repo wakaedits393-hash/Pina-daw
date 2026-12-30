@@ -5,7 +5,9 @@ const ASSETS = [
   './manifest.json',
   './audio/engine.js',
   './audio/instruments.js',
-  './audio/effects.js'
+  './audio/effects.js',
+  './audio/recorder.js',
+  './audio/waveform_webgl.js'
 ];
 
 self.addEventListener('install', (event) => {

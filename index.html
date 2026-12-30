@@ -30,7 +30,7 @@
     .hidden { display: none !important; }
     button, input, select, textarea { font-family: inherit; }
 
-    /* ---------- HOME / INICIO COMPLETO (punto 7) ---------- */
+    /* ---------- HOME / INICIO COMPLETO ---------- */
     #home-screen {
       height: 100dvh; width: 100%; overflow-y: auto;
       background:
@@ -66,6 +66,8 @@
     .btn-primary:hover { filter: brightness(1.06); }
     .btn-blue { background: var(--blue); border-color: var(--blue); color: #fff; }
     .btn-red { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn-red.recording { animation: pulseRec 1s infinite; }
+    @keyframes pulseRec { 0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.6); } 50% { box-shadow: 0 0 0 7px rgba(239,68,68,0); } }
     .btn-green { background: var(--green); border-color: var(--green); color: #0b1117; }
     .btn-sm { padding: 5px 9px; font-size: 12px; }
 
@@ -108,7 +110,7 @@
 
     .workspace { flex: 1; display: flex; overflow: hidden; min-height: 0; position: relative; }
 
-    /* ---------- TIMELINE (punto 1 + 2 + 8) ---------- */
+    /* ---------- TIMELINE ---------- */
     #timeline-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
     .timeline-toolbar {
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
@@ -148,19 +150,21 @@
     .stem-clip {
       position: absolute; top: 8px; bottom: 8px; left: 0;
       border-radius: 7px; border: 1px solid rgba(255,255,255,0.18);
-      background: rgba(59,130,246,0.22); overflow: hidden; display: flex; align-items: center; padding: 0 8px;
+      background: rgba(59,130,246,0.18); overflow: hidden; display: flex; align-items: center; padding: 0 8px;
       font-size: 11px; color: #eef2ff; cursor: pointer;
     }
     .stem-clip.midi { background: rgba(139,92,246,0.25); border-color: rgba(139,92,246,0.55); }
     .stem-clip.drum { background: rgba(255,191,0,0.18); border-color: rgba(255,191,0,0.45); color: #fef3c7; }
-    .stem-dur { position: absolute; right: 6px; bottom: 4px; font-size: 9px; opacity: 0.85; background: rgba(0,0,0,0.45); padding: 1px 4px; border-radius: 4px; }
+    .stem-wave-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .stem-label { position: relative; z-index: 2; text-shadow: 0 1px 2px rgba(0,0,0,0.75); }
+    .stem-dur { position: absolute; right: 6px; bottom: 4px; z-index: 2; font-size: 9px; opacity: 0.9; background: rgba(0,0,0,0.5); padding: 1px 4px; border-radius: 4px; }
 
     #playhead {
       position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); z-index: 8; pointer-events: none;
       transform: translateX(220px);
     }
 
-    /* ---------- DRAWERS (Piano Roll, Mixer, FX, Beat, AI) ---------- */
+    /* ---------- DRAWERS ---------- */
     .bottom-drawer {
       height: 46vh; min-height: 250px; background: var(--bg-panel); border-top: 2px solid var(--border);
       display: flex; flex-direction: column; z-index: 20;
@@ -242,7 +246,7 @@
 </head>
 <body>
 
-  <!-- ================= HOME SCREEN (punto 5 & 7) ================= -->
+  <!-- ================= HOME SCREEN ================= -->
   <section id="home-screen">
     <div class="home-wrap">
       <header class="home-top">
@@ -263,7 +267,7 @@
         <div class="hero-card">
           <div>
             <h1>Produce, mezcla y masteriza desde cualquier lugar</h1>
-            <p>Ahora con línea de stem proporcional a la duración real del audio, selector de instrumentos MIDI al crear el proyecto, Piano Roll integrado por pista, volumen independiente y exportación con masterización.</p>
+            <p>Grabación de audio en vivo, forma de onda en WebGL/GLSL, línea de stem proporcional a la duración real, selector de instrumentos MIDI al crear el proyecto, Piano Roll por pista, volumen independiente y exportación con masterización.</p>
           </div>
           <div class="cta-row">
             <button class="btn btn-primary" id="btn-hero-create">Crear proyecto ahora</button>
@@ -276,9 +280,9 @@
             <div class="stat-box"><div class="num" id="stat-proj-count">0</div><div class="lbl">Proyectos guardados</div></div>
             <div class="stat-box"><div class="num">6</div><div class="lbl">Instrumentos MIDI GM</div></div>
             <div class="stat-box"><div class="num">WAV</div><div class="lbl">Exportación 16 / 24-bit</div></div>
-            <div class="stat-box"><div class="num">IA</div><div class="lbl">Soporte integrado</div></div>
+            <div class="stat-box"><div class="num">GLSL</div><div class="lbl">Ondas aceleradas</div></div>
           </div>
-          <div style="font-size:11px;color:var(--muted);">Tip: en el estudio puedes abrir el <strong>Piano Roll</strong> desde cada pista MIDI o desde el <strong>Mixer</strong>.</div>
+          <div style="font-size:11px;color:var(--muted);">Tip: pulsa <strong>● Rec</strong> en el transporte para grabar audio desde tu micrófono.</div>
         </div>
       </div>
 
@@ -384,10 +388,10 @@
       </div>
       <div class="drawer-body">
         <div class="ai-msgs" id="ai-msgs">
-          <div class="ai-msg bot">¡Hola! Soy el asistente de Piña DAW Alpha 0.0.2. Pregúntame sobre el Piano Roll, cómo importar audio largo, volumen por pista, exportación o masterización.</div>
+          <div class="ai-msg bot">¡Hola! Soy el asistente de Piña DAW Alpha 0.0.2. Pregúntame sobre grabación de audio, Piano Roll, ondas WebGL, volumen por pista, exportación o masterización.</div>
         </div>
         <div class="ai-input-row">
-          <input type="text" id="ai-input" placeholder="Escribe tu duda (ej: cómo abro el piano roll)..." />
+          <input type="text" id="ai-input" placeholder="Escribe tu duda (ej: cómo grabar audio)..." />
           <button class="btn btn-primary btn-sm" id="btn-ai-send">Enviar</button>
         </div>
       </div>
@@ -409,7 +413,7 @@
     </footer>
   </section>
 
-  <!-- ================= MODAL: NUEVO PROYECTO (punto 2) ================= -->
+  <!-- ================= MODAL: NUEVO PROYECTO ================= -->
   <div id="modal-new" class="modal-bg hidden">
     <div class="modal">
       <h3>Nuevo proyecto</h3>
@@ -434,7 +438,7 @@
     </div>
   </div>
 
-  <!-- ================= MODAL: EXPORTAR + MASTERIZACIÓN (puntos 9 & 10) ================= -->
+  <!-- ================= MODAL: EXPORTAR + MASTERIZACIÓN ================= -->
   <div id="modal-export" class="modal-bg hidden">
     <div class="modal">
       <h3>Exportar y Masterizar</h3>
@@ -474,9 +478,13 @@
   <script type="module">
     import { PinaAudioEngine } from './audio/engine.js';
     import { INSTRUMENT_CATALOG } from './audio/instruments.js';
+    import { AudioTrackRecorder } from './audio/recorder.js';
+    import { WaveformRenderer } from './audio/waveform_webgl.js';
 
     const STORAGE_KEY = 'pina_daw_projects_v002';
     const engine = new PinaAudioEngine();
+    const recorder = new AudioTrackRecorder(engine);
+    const peaksCache = new Map();
 
     let state = {
       projects: [],
@@ -493,7 +501,6 @@
 
     const $ = (id) => document.getElementById(id);
 
-    // ---- Utils almacenamiento local (Fase 1; luego conectamos Google/nube) ----
     function loadProjects() {
       try {
         state.projects = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
@@ -545,7 +552,7 @@
         key,
         updatedAt: Date.now(),
         tracks,
-        notes: [], // { trackId, midi, step, len, instrument }
+        notes: [],
         beat: [
           { name: 'Kick', sound: 'kick', steps: Array(16).fill(false).map((_, i) => i % 4 === 0) },
           { name: 'Snare', sound: 'snare', steps: Array(16).fill(false).map((_, i) => i === 4 || i === 12) },
@@ -555,7 +562,6 @@
       };
     }
 
-    // ---- HOME ----
     function renderHome() {
       $('stat-proj-count').textContent = state.projects.length;
       const grid = $('home-projects-grid');
@@ -599,7 +605,6 @@
       populatePrSelect();
     }
 
-    // ---- TIMELINE: la línea del stem se extiende según duración real del audio (punto 1) ----
     function renderTimeline() {
       const p = currentProject();
       if (!p) return;
@@ -649,11 +654,18 @@
           </div>
           <div class="track-lane" style="width:${totalWidth}px; background-size:${pxPerBar}px 100%;">
             <div class="stem-clip ${t.type}" style="width:${clipWidth}px;">
-              <span>${t.type === 'midi' ? t.instrument : t.name}</span>
+              ${t.type === 'audio' ? `<canvas class="stem-wave-canvas" data-wave="${t.id}"></canvas>` : ''}
+              <span class="stem-label">${t.type === 'midi' ? t.instrument : t.name}</span>
               <span class="stem-dur">${dur.toFixed(1)}s</span>
             </div>
           </div>
         `;
+
+        const waveCanvas = row.querySelector(`[data-wave="${t.id}"]`);
+        if (waveCanvas && peaksCache.has(t.id)) {
+          const renderer = new WaveformRenderer(waveCanvas);
+          renderer.render(peaksCache.get(t.id), [0.23, 0.51, 0.96, 0.92]);
+        }
 
         const volInput = row.querySelector(`[data-vol="${t.id}"]`);
         volInput.oninput = (e) => {
@@ -678,6 +690,7 @@
         row.querySelector(`[data-rm="${t.id}"]`).onclick = () => {
           if (p.tracks.length <= 1) return;
           p.tracks = p.tracks.filter((x) => x.id !== t.id);
+          peaksCache.delete(t.id);
           engine.removeTrackChannel(t.id);
           saveProjects(); renderTimeline(); renderMixer(); populatePrSelect();
         };
@@ -686,7 +699,6 @@
       });
     }
 
-    // ---- MIXER (punto 2 + 8) ----
     function renderMixer() {
       const p = currentProject();
       if (!p) return;
@@ -719,7 +731,6 @@
       });
     }
 
-    // ---- PIANO ROLL (punto 2) ----
     const PR_NOTES = [72, 71, 69, 67, 65, 64, 62, 60, 59, 57, 55, 53, 52, 50, 48];
     function populatePrSelect() {
       const p = currentProject();
@@ -788,7 +799,6 @@
       });
     }
 
-    // ---- BEAT ----
     function renderBeat() {
       const p = currentProject();
       const wrap = $('beat-grid');
@@ -816,7 +826,6 @@
       });
     }
 
-    // ---- TRANSPORTE ----
     function togglePlay() {
       engine.init();
       const p = currentProject();
@@ -857,6 +866,7 @@
       };
       state.playRaf = requestAnimationFrame(tick);
     }
+
     function stopPlay() {
       state.playing = false;
       state.playOffsetSec = 0;
@@ -868,7 +878,52 @@
       $('playhead').style.transform = 'translateX(220px)';
     }
 
-    // ---- DRAWERS ----
+    // Grabación real desde micrófono (● Rec)
+    async function toggleRecord() {
+      if ($('studio-screen').classList.contains('hidden')) {
+        openProject(state.projects[0].id);
+      }
+      const btn = $('btn-rec');
+      try {
+        if (!recorder.recording) {
+          await recorder.start();
+          btn.classList.add('recording');
+          btn.textContent = '■ Grabando';
+        } else {
+          btn.classList.remove('recording');
+          btn.textContent = '● Rec';
+          const result = await recorder.stop();
+          if (!result) return;
+          const p = currentProject();
+          const trackId = uid();
+          const newTrack = {
+            id: trackId,
+            name: 'Grabación Mic',
+            type: 'audio',
+            instrument: null,
+            volume: 0.95,
+            pan: 0,
+            muted: false,
+            solo: false,
+            duration: result.durationSec
+          };
+          if (result.decodedBuffer) {
+            peaksCache.set(trackId, WaveformRenderer.computePeaksChunked(result.decodedBuffer, 360));
+          }
+          p.tracks.push(newTrack);
+          p.updatedAt = Date.now();
+          engine.createTrackChannel(newTrack.id, newTrack.volume);
+          saveProjects();
+          renderTimeline();
+          renderMixer();
+        }
+      } catch (err) {
+        btn.classList.remove('recording');
+        btn.textContent = '● Rec';
+        alert(err?.message || 'No se pudo iniciar la grabación de audio.');
+      }
+    }
+
     function showDrawer(id) {
       ['drawer-mixer', 'drawer-pianoroll', 'drawer-beat', 'drawer-ai'].forEach((d) => {
         if (d === id) $(d).classList.toggle('hidden');
@@ -876,7 +931,6 @@
       });
     }
 
-    // ---- EVENTOS ----
     function setupNewProjectModal() {
       const box = $('new-inst-list');
       box.innerHTML = '';
@@ -926,6 +980,7 @@
     $('btn-save-proj').onclick = () => { const p = currentProject(); if (p) { p.updatedAt = Date.now(); saveProjects(); alert('Proyecto guardado localmente.'); } };
     $('btn-play').onclick = togglePlay;
     $('btn-stop').onclick = stopPlay;
+    $('btn-rec').onclick = toggleRecord;
     $('btn-toggle-mixer').onclick = () => showDrawer('drawer-mixer');
     $('btn-toggle-beat').onclick = () => showDrawer('drawer-beat');
     $('btn-toggle-pr').onclick = () => { populatePrSelect(); showDrawer('drawer-pianoroll'); };
@@ -961,7 +1016,6 @@
       saveProjects(); renderTimeline(); renderMixer(); populatePrSelect();
     };
 
-    // Importar audio real y ajustar la duración del stem automáticamente (punto 1)
     $('btn-hero-import').onclick = $('btn-import-audio').onclick = () => $('audio-file-input').click();
     $('audio-file-input').onchange = async (e) => {
       const file = e.target.files?.[0];
@@ -971,11 +1025,13 @@
       const p = currentProject();
       const buf = await file.arrayBuffer();
       let dur = 10;
+      const trackId = uid();
       try {
         const decoded = await engine.ctx.decodeAudioData(buf.slice(0));
         dur = decoded.duration;
+        peaksCache.set(trackId, WaveformRenderer.computePeaksChunked(decoded, 420));
       } catch {}
-      const t = { id: uid(), name: file.name.slice(0, 22), type: 'audio', instrument: null, volume: 0.9, pan: 0, muted: false, solo: false, duration: dur };
+      const t = { id: trackId, name: file.name.slice(0, 22), type: 'audio', instrument: null, volume: 0.9, pan: 0, muted: false, solo: false, duration: dur };
       p.tracks.push(t);
       engine.createTrackChannel(t.id, t.volume);
       saveProjects();
@@ -983,7 +1039,6 @@
       e.target.value = '';
     };
 
-    // Exportar + masterización (puntos 9 & 10)
     $('exp-gain').oninput = (e) => { $('exp-gain-val').textContent = e.target.value; };
     $('btn-run-export').onclick = async () => {
       const p = currentProject();
@@ -1011,14 +1066,14 @@
       $('exp-status').textContent = `Listo: ${a.download}`;
     };
 
-    // Asistente IA local (punto 11)
     function replyAI(text) {
       const q = text.toLowerCase();
+      if (q.includes('grab') || q.includes('micro') || q.includes('rec')) return 'Pulsa "● Rec" en la barra inferior para empezar a grabar desde el micrófono y vuelve a pulsar para crear la pista con su duración real.';
       if (q.includes('piano')) return 'En la barra de cada pista MIDI o dentro del Mixer pulsa el botón "Piano Roll" para abrirlo y cerrarlo.';
       if (q.includes('export') || q.includes('master')) return 'Pulsa "Exportar" arriba a la derecha: puedes elegir WAV 16 o 24-bit, 44.1/48 kHz, ganancia, normalización, corte de graves y limitador.';
-      if (q.includes('stem') || q.includes('duracion') || q.includes('largo')) return 'Cuando importas un archivo de audio, la línea del stem se ajusta automáticamente a la duración real en segundos.';
-      if (q.includes('cuenta') || q.includes('google') || q.includes('nube')) return 'Las cuentas de Google y el guardado en la nube serán nuestro siguiente paso después de estabilizar esta base Alpha 0.0.2.';
-      return 'Puedo ayudarte con Piano Roll, volumen por pista, importación de audio, exportación/masterización y gestión de proyectos.';
+      if (q.includes('stem') || q.includes('duracion') || q.includes('onda') || q.includes('webgl')) return 'Los stems de audio se extienden según su duración real y dibujan su forma de onda con WebGL/GLSL (con respaldo en Canvas 2D).';
+      if (q.includes('cuenta') || q.includes('google') || q.includes('nube')) return 'Las cuentas de Google y el guardado en la nube serán nuestro siguiente paso después de estabilizar esta base.';
+      return 'Puedo ayudarte con grabación de audio, Piano Roll, volumen por pista, ondas WebGL, exportación/masterización y gestión de proyectos.';
     }
     $('btn-ai-send').onclick = () => {
       const val = $('ai-input').value.trim();
@@ -1033,7 +1088,6 @@
     document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => $(b.dataset.close).classList.add('hidden'));
     document.querySelectorAll('[data-close-modal]').forEach((b) => b.onclick = () => $(b.dataset.closeModal).classList.add('hidden'));
 
-    // Init
     loadProjects();
     setupNewProjectModal();
     renderHome();
