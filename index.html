@@ -611,6 +611,31 @@
     </div>
   </div>
 
+  <!-- ================= MODAL: RECORTAR AUDIO ================= -->
+  <div id="modal-trim" class="modal-bg hidden">
+    <div class="modal">
+      <h3>Recortar clip de audio</h3>
+      <div id="trim-info" style="font-size:12px;color:var(--muted);"></div>
+      <div class="grid-2">
+        <div class="field">
+          <label>Inicio (segundos)</label>
+          <input type="number" id="trim-start" min="0" step="0.1" value="0" />
+        </div>
+        <div class="field">
+          <label>Fin (segundos)</label>
+          <input type="number" id="trim-end" min="0.1" step="0.1" value="5" />
+        </div>
+      </div>
+      <div class="cta-row">
+        <button class="btn btn-sm" id="btn-trim-from-playhead" type="button">Usar playhead como inicio</button>
+      </div>
+      <div class="cta-row" style="justify-content:flex-end;">
+        <button class="btn" data-close-modal="modal-trim" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="btn-confirm-trim" type="button">Aplicar recorte</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Enlace temprano de UI para que abrir/crear proyectos no dependa de módulos externos -->
   <script>
     (function bootstrapPinaUi() {
@@ -783,14 +808,18 @@
       currentId: null,
       zoomPxPerSec: 55,
       playing: false,
+      recording: false,
+      recordTrackId: null,
       playStartCtxTime: 0,
       playOffsetSec: 0,
       playRaf: null,
       beatTimer: null,
+      metroTimer: null,
+      countInTimer: null,
       beatStep: 0,
       activePrTrackId: null,
       activeFxTrackId: null,
-      soloAuditionTrackId: null,
+      trimTrackId: null,
       monitorEnabled: false,
       metronomeEnabled: true,
       monitorStream: null,
@@ -804,8 +833,13 @@
     const uid = () => 'id_' + Math.random().toString(36).slice(2, 9);
 
     function safeInitEngine() {
-      if (!engine || typeof engine.init !== 'function') return;
-      try { engine.init(); } catch (err) { console.warn('engine.init omitido:', err?.message || err); }
+      if (!engine) return;
+      try {
+        if (typeof engine.init === 'function') engine.init();
+        if (engine.ctx && engine.ctx.state === 'suspended') engine.ctx.resume().catch(() => {});
+      } catch (err) {
+        console.warn('engine.init omitido:', err?.message || err);
+      }
     }
 
     function refreshAccountButton() {
@@ -872,44 +906,6 @@
       };
     }
 
-    function makeTemplateProject(name, bpm, sig, key, instKeys = []) {
-      const tracks = [
-        { id: uid(), name: 'Beat / Batería', type: 'drum', instrument: 'synth_drum', volume: 0.85, pan: 0, muted: false, solo: false, duration: 8 }
-      ];
-      instKeys.forEach((ik) => {
-        const info = INSTRUMENT_CATALOG.find((x) => x.key === ik);
-        tracks.push({
-          id: uid(),
-          name: info ? info.label : ik,
-          type: 'midi',
-          instrument: ik,
-          volume: 0.85,
-          pan: 0,
-          muted: false,
-          solo: false,
-          duration: 8
-        });
-      });
-      tracks.push({ id: uid(), name: 'Voz Principal', type: 'audio', instrument: null, volume: 0.9, pan: 0, muted: false, solo: false, duration: 6 });
-
-      return {
-        id: uid(),
-        name,
-        bpm: Number(bpm) || 120,
-        sig,
-        key,
-        updatedAt: Date.now(),
-        tracks,
-        notes: [],
-        beat: [
-          { name: 'Kick', sound: 'kick', steps: Array(16).fill(false).map((_, i) => i % 4 === 0) },
-          { name: 'Snare', sound: 'snare', steps: Array(16).fill(false).map((_, i) => i === 4 || i === 12) },
-          { name: 'Hi-Hat', sound: 'hat', steps: Array(16).fill(false).map((_, i) => i % 2 === 0) },
-          { name: '808', sound: '808', steps: Array(16).fill(false) }
-        ]
-      };
-    }
-
     function defaultFxSettings() {
       return {
         eqEnabled: true, eqLow: 0, eqMid: 0, eqHigh: 0,
@@ -950,6 +946,324 @@
           mixPercent: 100
         });
       }
+    }
+
+    function computePeaks(audioBuffer, buckets = 180) {
+      if (!audioBuffer) return [];
+      const ch0 = audioBuffer.getChannelData(0);
+      const step = Math.max(1, Math.floor(ch0.length / buckets));
+      const peaks = [];
+      for (let i = 0; i < buckets; i++) {
+        const start = i * step;
+        const end = Math.min(ch0.length, start + step);
+        let peak = 0;
+        for (let j = start; j < end; j++) {
+          const v = Math.abs(ch0[j]);
+          if (v > peak) peak = v;
+        }
+        peaks.push(peak);
+      }
+      return peaks;
+    }
+
+    function getCurrentPlayheadSec() {
+      if (!state.playing || !engine?.ctx) return state.playOffsetSec;
+      return Math.max(0, state.playOffsetSec + (engine.ctx.currentTime - state.playStartCtxTime));
+    }
+
+    function updateTimeDisplay(sec) {
+      const el = $('time-display');
+      if (!el) return;
+      const mins = Math.floor(sec / 60);
+      const rem = sec % 60;
+      el.textContent = `${String(mins).padStart(2, '0')}:${rem.toFixed(1).padStart(4, '0')}`;
+    }
+
+    function updatePlayheadUi(sec) {
+      const ph = $('playhead');
+      if (!ph) return;
+      const headWidth = $('tracks-container')?.querySelector('.track-head')?.offsetWidth || 220;
+      ph.style.transform = `translateX(${headWidth + sec * state.zoomPxPerSec}px)`;
+      updateTimeDisplay(sec);
+    }
+
+    function playClick(accent = false) {
+      if (!engine?.ctx) return;
+      const now = engine.ctx.currentTime;
+      const osc = engine.ctx.createOscillator();
+      const gain = engine.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(accent ? 1180 : 840, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(accent ? 0.14 : 0.08, now + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+      osc.connect(gain);
+      gain.connect(engine.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    }
+
+    function startMetronomeLoop(bpm) {
+      stopMetronomeLoop();
+      if (!state.metronomeEnabled) return;
+      const beatMs = (60 / (Number(bpm) || 120)) * 1000;
+      let beatIdx = 0;
+      playClick(true);
+      beatIdx = 1;
+      state.metroTimer = setInterval(() => {
+        if (!state.metronomeEnabled || (!state.playing && !state.recording)) return;
+        playClick(beatIdx % 4 === 0);
+        beatIdx++;
+      }, beatMs);
+    }
+
+    function stopMetronomeLoop() {
+      if (state.metroTimer) {
+        clearInterval(state.metroTimer);
+        state.metroTimer = null;
+      }
+      if (state.countInTimer) {
+        clearInterval(state.countInTimer);
+        state.countInTimer = null;
+      }
+      $('countin-indicator')?.classList.add('hidden');
+    }
+
+    function playAll(offsetSec = state.playOffsetSec) {
+      const p = currentProject();
+      if (!p) return;
+      safeInitEngine();
+      stopPlaybackOnly();
+      state.playOffsetSec = Math.max(0, Number(offsetSec) || 0);
+      state.playing = true;
+      state.playStartCtxTime = engine?.ctx ? engine.ctx.currentTime : performance.now() / 1000;
+
+      if (typeof engine?.playAll === 'function') {
+        try { engine.playAll(state.playOffsetSec); } catch (e) { console.warn(e); }
+      }
+
+      if (state.metronomeEnabled && !state.recording) {
+        startMetronomeLoop(p.bpm);
+      }
+
+      const stepMs = ((60 / (Number(p.bpm) || 120)) * 1000) / 4;
+      state.beatStep = 0;
+      state.beatTimer = setInterval(() => {
+        if (!state.playing) return;
+        const s = state.beatStep % 16;
+        p.beat?.forEach((ch) => {
+          if (ch.steps?.[s] && typeof engine?.playDrumSound === 'function') {
+            try { engine.playDrumSound(ch.sound); } catch {}
+          }
+        });
+        p.notes?.forEach((n) => {
+          if (n.step === s && typeof engine?.playMidiNote === 'function') {
+            try { engine.playMidiNote(n.trackId, n.midi, 0.25, n.instrument); } catch {}
+          }
+        });
+        state.beatStep++;
+      }, stepMs);
+
+      const tick = () => {
+        if (!state.playing) return;
+        const sec = state.playing && engine?.ctx
+          ? Math.max(0, state.playOffsetSec + (engine.ctx.currentTime - state.playStartCtxTime))
+          : state.playOffsetSec;
+        updatePlayheadUi(sec);
+        state.playRaf = requestAnimationFrame(tick);
+      };
+      state.playRaf = requestAnimationFrame(tick);
+    }
+
+    function stopPlaybackOnly() {
+      state.playing = false;
+      if (state.playRaf) {
+        cancelAnimationFrame(state.playRaf);
+        state.playRaf = null;
+      }
+      if (state.beatTimer) {
+        clearInterval(state.beatTimer);
+        state.beatTimer = null;
+      }
+      stopMetronomeLoop();
+      if (typeof engine?.stopAll === 'function') {
+        try { engine.stopAll(); } catch {}
+      }
+    }
+
+    async function stopAll() {
+      stopPlaybackOnly();
+      if (state.recording) {
+        await finishRecording();
+      }
+      updatePlayheadUi(state.playOffsetSec);
+    }
+
+    async function toggleMonitor() {
+      safeInitEngine();
+      if (!state.monitorEnabled) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+          state.monitorStream = stream;
+          if (engine?.ctx) {
+            state.monitorSource = engine.ctx.createMediaStreamSource(stream);
+            state.monitorGain = engine.ctx.createGain();
+            state.monitorGain.gain.value = 0.7;
+            state.monitorSource.connect(state.monitorGain);
+            state.monitorGain.connect(engine.ctx.destination);
+          }
+          state.monitorEnabled = true;
+          $('btn-toggle-monitor').textContent = 'Mon: ON';
+          $('btn-toggle-monitor').classList.add('btn-green');
+        } catch (err) {
+          alert('No se pudo activar el monitoreo de micrófono: ' + (err?.message || err));
+        }
+      } else {
+        state.monitorStream?.getTracks?.().forEach((tr) => tr.stop());
+        state.monitorSource?.disconnect?.();
+        state.monitorGain?.disconnect?.();
+        state.monitorStream = null;
+        state.monitorSource = null;
+        state.monitorGain = null;
+        state.monitorEnabled = false;
+        $('btn-toggle-monitor').textContent = 'Mon: OFF';
+        $('btn-toggle-monitor').classList.remove('btn-green');
+      }
+    }
+
+    function ensureAudioTrackForRecording(p) {
+      let target = p.tracks.find((t) => t.type === 'audio');
+      if (!target) {
+        target = { id: uid(), name: 'Micrófono', type: 'audio', instrument: null, volume: 0.95, pan: 0, muted: false, solo: false, duration: 8 };
+        p.tracks.unshift(target);
+        engine?.createTrackChannel?.(target.id, target.volume);
+        applyFxToTrack(target.id);
+      }
+      return target;
+    }
+
+    async function startRecording() {
+      const p = currentProject();
+      if (!p) return;
+      safeInitEngine();
+      if (!recorder || typeof recorder.start !== 'function') {
+        alert('El grabador de audio no está disponible en este navegador.');
+        return;
+      }
+      const track = ensureAudioTrackForRecording(p);
+      state.recordTrackId = track.id;
+
+      const beginCapture = async () => {
+        try {
+          await recorder.start(track.id);
+          state.recording = true;
+          $('btn-rec')?.classList.add('recording');
+          playAll(state.playOffsetSec);
+          if (state.metronomeEnabled) startMetronomeLoop(p.bpm);
+        } catch (err) {
+          state.recording = false;
+          $('btn-rec')?.classList.remove('recording');
+          alert('No se pudo iniciar la grabación: ' + (err?.message || err));
+        }
+      };
+
+      if (state.metronomeEnabled) {
+        const beatMs = (60 / (Number(p.bpm) || 120)) * 1000;
+        let count = 4;
+        const badge = $('countin-indicator');
+        badge.textContent = `Cuenta: ${count}`;
+        badge.classList.remove('hidden');
+        playClick(true);
+        count--;
+        state.countInTimer = setInterval(() => {
+          if (count > 0) {
+            badge.textContent = `Cuenta: ${count}`;
+            playClick(false);
+            count--;
+          } else {
+            clearInterval(state.countInTimer);
+            state.countInTimer = null;
+            badge.classList.add('hidden');
+            beginCapture();
+          }
+        }, beatMs);
+      } else {
+        await beginCapture();
+      }
+    }
+
+    async function finishRecording() {
+      const p = currentProject();
+      const trackId = state.recordTrackId;
+      state.recording = false;
+      state.recordTrackId = null;
+      $('btn-rec')?.classList.remove('recording');
+      stopMetronomeLoop();
+
+      if (!recorder || typeof recorder.stop !== 'function') return;
+      try {
+        const clip = await recorder.stop();
+        if (clip?.buffer && p && trackId) {
+          const track = p.tracks.find((t) => t.id === trackId);
+          if (track) {
+            track.duration = Number(clip.buffer.duration.toFixed(2)) || track.duration;
+          }
+          peaksCache.set(trackId, computePeaks(clip.buffer));
+          saveProjects();
+          renderTimeline();
+        }
+      } catch (err) {
+        console.warn('Error al finalizar grabación:', err);
+      }
+    }
+
+    function openTrimModal(trackId) {
+      const p = currentProject();
+      const track = p?.tracks?.find((t) => t.id === trackId);
+      const clip = engine?.audioClips?.get?.(trackId);
+      if (!track || !clip?.buffer) {
+        alert('Esta pista aún no tiene un audio grabado o importado para recortar.');
+        return;
+      }
+      state.trimTrackId = trackId;
+      const dur = Number(clip.buffer.duration.toFixed(2));
+      $('trim-info').textContent = `Pista: ${track.name} · Duración actual: ${dur} s`;
+      $('trim-start').max = Math.max(0, dur - 0.1).toFixed(2);
+      $('trim-end').max = dur.toFixed(2);
+      $('trim-start').value = '0';
+      $('trim-end').value = dur.toFixed(2);
+      $('modal-trim').classList.remove('hidden');
+    }
+
+    function applyTrimToTrack() {
+      const p = currentProject();
+      const trackId = state.trimTrackId;
+      const track = p?.tracks?.find((t) => t.id === trackId);
+      const clip = engine?.audioClips?.get?.(trackId);
+      if (!track || !clip?.buffer || !engine?.ctx) return;
+
+      const buf = clip.buffer;
+      const totalDur = buf.duration;
+      const startSec = Math.max(0, Math.min(totalDur - 0.1, Number($('trim-start').value) || 0));
+      const endSec = Math.max(startSec + 0.1, Math.min(totalDur, Number($('trim-end').value) || totalDur));
+
+      const sr = buf.sampleRate;
+      const startSample = Math.floor(startSec * sr);
+      const endSample = Math.min(buf.length, Math.floor(endSec * sr));
+      const frameCount = Math.max(1, endSample - startSample);
+
+      const trimmedBuf = engine.ctx.createBuffer(buf.numberOfChannels, frameCount, sr);
+      for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+        const src = buf.getChannelData(ch).subarray(startSample, endSample);
+        trimmedBuf.getChannelData(ch).set(src);
+      }
+
+      clip.buffer = trimmedBuf;
+      track.duration = Number(trimmedBuf.duration.toFixed(2));
+      peaksCache.set(trackId, computePeaks(trimmedBuf));
+      $('modal-trim').classList.add('hidden');
+      saveProjects();
+      renderTimeline();
     }
 
     function renderHome() {
@@ -999,6 +1313,7 @@
       renderBeat();
       populatePrSelect();
       populateFxSelect();
+      updatePlayheadUi(state.playOffsetSec);
     }
 
     window.__pinaOnProjectCreated = function (proj) {
@@ -1052,7 +1367,7 @@
               <button class="ms-btn ${t.muted ? 'active-m' : ''}" type="button" data-m="${t.id}">M</button>
               <button class="ms-btn ${t.solo ? 'active-s' : ''}" type="button" data-s="${t.id}">S</button>
               <button class="ms-btn" type="button" data-fx="${t.id}">FX</button>
-              ${t.type === 'audio' ? `<button class="ms-btn solo-play-btn" type="button" data-listen="${t.id}">${hasAudioClip ? '▶ Escuchar' : 'Listo Mic'}</button>` : ''}
+              ${t.type === 'audio' ? `<button class="ms-btn solo-play-btn" type="button" data-trim="${t.id}">${hasAudioClip ? '✂ Recortar' : 'Recortar'}</button>` : ''}
               ${t.type === 'midi' ? `<button class="ms-btn pr-btn" type="button" data-pr="${t.id}">Piano Roll</button>` : ''}
               <button class="ms-btn" type="button" data-rm="${t.id}">✕</button>
             </div>
@@ -1073,6 +1388,8 @@
         }
 
         row.querySelector(`[data-fx="${t.id}"]`).onclick = () => openFxForTrack(t.id);
+        const trimBtn = row.querySelector(`[data-trim="${t.id}"]`);
+        if (trimBtn) trimBtn.onclick = () => openTrimModal(t.id);
         row.querySelector(`[data-vol="${t.id}"]`).oninput = (e) => {
           t.volume = Number(e.target.value);
           engine?.setTrackVolume?.(t.id, t.volume);
@@ -1352,11 +1669,98 @@
     $('btn-hero-open-last').onclick = () => { if (state.projects[0]) openProject(state.projects[0].id); };
     $('btn-refresh-projects').onclick = renderHome;
     $('btn-go-home').onclick = () => {
+      stopAll();
       setAmpImageVisible(false);
       $('studio-screen').classList.add('hidden');
       $('home-screen').classList.remove('hidden');
       renderHome();
     };
+    $('btn-save-proj').onclick = () => {
+      const p = currentProject();
+      if (p) { p.updatedAt = Date.now(); saveProjects(); }
+    };
+    $('btn-play').onclick = () => {
+      if (state.playing) {
+        state.playOffsetSec = getCurrentPlayheadSec();
+        stopPlaybackOnly();
+        updatePlayheadUi(state.playOffsetSec);
+      } else {
+        playAll(state.playOffsetSec);
+      }
+    };
+    $('btn-stop').onclick = async () => {
+      await stopAll();
+      state.playOffsetSec = 0;
+      updatePlayheadUi(0);
+    };
+    $('btn-rec').onclick = async () => {
+      if (state.recording) await stopAll();
+      else await startRecording();
+    };
+    $('btn-toggle-monitor').onclick = toggleMonitor;
+    $('btn-toggle-metronome').onclick = () => {
+      state.metronomeEnabled = !state.metronomeEnabled;
+      $('btn-toggle-metronome').textContent = `Metro: ${state.metronomeEnabled ? 'ON' : 'OFF'}`;
+      if (!state.metronomeEnabled) stopMetronomeLoop();
+      else if (state.playing || state.recording) startMetronomeLoop(currentProject()?.bpm || 120);
+    };
+
+    $('btn-trim-from-playhead').onclick = () => {
+      $('trim-start').value = Math.max(0, Number(getCurrentPlayheadSec().toFixed(2))).toString();
+    };
+    $('btn-confirm-trim').onclick = applyTrimToTrack;
+
+    $('exp-gain').oninput = () => { $('exp-gain-val').textContent = $('exp-gain').value; };
+    $('btn-run-export').onclick = async () => {
+      const p = currentProject();
+      if (!p || typeof engine?.exportWav !== 'function') {
+        $('exp-status').textContent = 'Exportación no disponible.';
+        return;
+      }
+      $('exp-status').textContent = 'Renderizando WAV...';
+      try {
+        const blob = await engine.exportWav({
+          sampleRate: Number($('exp-rate').value) || 48000,
+          bitDepth: $('exp-format').value === 'wav24' ? 24 : 16,
+          gainDb: Number($('exp-gain').value) || 0,
+          normalize: $('exp-norm').checked,
+          lowCut: $('exp-lowcut').checked,
+          limiter: $('exp-limiter').checked
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${(p.name || 'mezcla').replace(/\s+/g, '_')}.wav`;
+        a.click();
+        URL.revokeObjectURL(url);
+        $('exp-status').textContent = 'Listo: archivo WAV descargado.';
+      } catch (err) {
+        $('exp-status').textContent = 'Error al exportar: ' + (err?.message || err);
+      }
+    };
+
+    $('btn-import-audio').onclick = () => $('audio-file-input').click();
+    $('audio-file-input').onchange = async (e) => {
+      const file = e.target.files?.[0];
+      const p = currentProject();
+      if (!file || !p) return;
+      safeInitEngine();
+      try {
+        const arr = await file.arrayBuffer();
+        const decoded = await engine.ctx.decodeAudioData(arr);
+        const t = { id: uid(), name: file.name.replace(/\.[^.]+$/, ''), type: 'audio', instrument: null, volume: 0.9, pan: 0, muted: false, solo: false, duration: Number(decoded.duration.toFixed(2)) };
+        p.tracks.push(t);
+        engine?.createTrackChannel?.(t.id, t.volume);
+        engine?.audioClips?.set?.(t.id, { buffer: decoded, offset: 0 });
+        applyFxToTrack(t.id);
+        peaksCache.set(t.id, computePeaks(decoded));
+        saveProjects(); renderTimeline(); renderMixer(); populateFxSelect();
+      } catch (err) {
+        alert('No se pudo importar el audio: ' + (err?.message || err));
+      }
+      e.target.value = '';
+    };
+
     $('btn-toggle-mixer').onclick = () => showDrawer('drawer-mixer');
     $('btn-toggle-fx').onclick = () => showDrawer('drawer-fx');
     $('btn-toggle-beat').onclick = () => showDrawer('drawer-beat');
@@ -1406,10 +1810,3 @@
   </script>
 </body>
 </html>
-```
-
-<ElicitationsGroup message="¿Qué te gustaría hacer ahora?">
-  <Elicitation label="Ya lo pegué y probé" query="Ya pegué el código en index.html y probé crear un proyecto. ¿Qué revisamos si aún falla?"/>
-  <Elicitation label="Revisar audio/engine.js" query="Revisemos también audio/engine.js para asegurar que no bloquee al abrir un proyecto."/>
-  <Elicitation label="Revisar audio/effects.js" query="Revisemos audio/effects.js para comprobar sus métodos con los controles de FX y amplificador."/>
-</ElicitationsGroup>
