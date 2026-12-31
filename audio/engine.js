@@ -1,202 +1,247 @@
 // audio/engine.js
 
-function midiToFreq(midiNote) {
-  return 440 * Math.pow(2, (midiNote - 69) / 12);
+function midiToFreq(midi) {
+  return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
-function encodeWav(audioBuffer) {
+function encodeWavBlob(audioBuffer, bitDepth = 16) {
   const numChannels = audioBuffer.numberOfChannels;
   const sampleRate = audioBuffer.sampleRate;
   const numFrames = audioBuffer.length;
-  const bytesPerSample = 2; // PCM 16-bit
+  const bytesPerSample = bitDepth === 24 ? 3 : 2;
   const blockAlign = numChannels * bytesPerSample;
   const dataSize = numFrames * blockAlign;
   const buffer = new ArrayBuffer(44 + dataSize);
   const view = new DataView(buffer);
 
-  const writeString = (offset, str) => {
-    for (let i = 0; i < str.length; i++) {
-      view.setUint8(offset + i, str.charCodeAt(i));
-    }
+  const writeStr = (offset, s) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(offset + i, s.charCodeAt(i));
   };
 
-  writeString(0, 'RIFF');
+  writeStr(0, 'RIFF');
   view.setUint32(4, 36 + dataSize, true);
-  writeString(8, 'WAVE');
-  writeString(12, 'fmt ');
-  view.setUint32(16, 16, true); // PCM chunk size
-  view.setUint16(20, 1, true);  // AudioFormat 1 = PCM
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
   view.setUint16(22, numChannels, true);
   view.setUint32(24, sampleRate, true);
   view.setUint32(28, sampleRate * blockAlign, true);
   view.setUint16(32, blockAlign, true);
   view.setUint16(34, bytesPerSample * 8, true);
-  writeString(36, 'data');
+  writeStr(36, 'data');
   view.setUint32(40, dataSize, true);
 
-  let offset = 44;
+  let pos = 44;
   for (let i = 0; i < numFrames; i++) {
     for (let ch = 0; ch < numChannels; ch++) {
-      const sample = audioBuffer.getChannelData(ch)[i];
-      const clamped = Math.max(-1, Math.min(1, sample));
-      const int16 = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
-      view.setInt16(offset, int16, true);
-      offset += 2;
+      const s = Math.max(-1, Math.min(1, audioBuffer.getChannelData(ch)[i]));
+      if (bitDepth === 24) {
+        const val = Math.round(s < 0 ? s * 0x800000 : s * 0x7fffff);
+        view.setUint8(pos, val & 0xff);
+        view.setUint8(pos + 1, (val >> 8) & 0xff);
+        view.setUint8(pos + 2, (val >> 16) & 0xff);
+        pos += 3;
+      } else {
+        const val = Math.round(s < 0 ? s * 0x8000 : s * 0x7fff);
+        view.setInt16(pos, val, true);
+        pos += 2;
+      }
     }
   }
 
   return new Blob([buffer], { type: 'audio/wav' });
 }
 
-export class AudioEngine {
-  constructor(options = {}) {
+export class PinaAudioEngine {
+  constructor() {
     this.ctx = null;
     this.masterGain = null;
+    this.tracks = new Map();
+    this.audioClips = new Map();
     this.activeSources = new Set();
-    this.masterVolume = typeof options.masterVolume === 'number' ? options.masterVolume : 0.85;
+    this.instruments = {
+      midiToLabel(midi) {
+        const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        const oct = Math.floor(midi / 12) - 1;
+        return `${names[midi % 12]}${oct}`;
+      }
+    };
   }
 
-  async ensureContext() {
+  init() {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) {
-        throw new Error('Este navegador no soporta Web Audio API.');
-      }
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.masterVolume;
+      this.masterGain.gain.value = 0.9;
       this.masterGain.connect(this.ctx.destination);
     }
-
     if (this.ctx.state === 'suspended') {
-      await this.ctx.resume();
-    }
-
-    return this.ctx;
-  }
-
-  setMasterVolume(value) {
-    this.masterVolume = Math.max(0, Math.min(1, Number(value) || 0));
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.015);
+      this.ctx.resume().catch(() => {});
     }
   }
 
-  async decodeUrl(url) {
-    const ctx = await this.ensureContext();
-    const res = await fetch(url);
-    const arrayBuffer = await res.arrayBuffer();
-    return ctx.decodeAudioData(arrayBuffer);
-  }
-
-  async playBuffer(audioBuffer, options = {}) {
-    if (!audioBuffer) return null;
-    const ctx = await this.ensureContext();
-
-    const offset = options.offset || 0;
-    const duration = options.duration;
-    const gainValue = typeof options.gain === 'number' ? options.gain : 1;
-
-    const source = ctx.createBufferSource();
-    source.buffer = audioBuffer;
-
-    const trackGain = ctx.createGain();
-    trackGain.gain.value = Math.max(0, gainValue);
-
-    source.connect(trackGain);
-    trackGain.connect(this.masterGain);
-
-    this.activeSources.add(source);
-    source.addEventListener('ended', () => {
-      this.activeSources.delete(source);
-      if (typeof options.onEnded === 'function') {
-        options.onEnded();
-      }
+  createTrackChannel(trackId, volume = 0.9) {
+    this.init();
+    const gain = this.ctx.createGain();
+    gain.gain.value = typeof volume === 'number' ? volume : 0.9;
+    gain.connect(this.masterGain);
+    this.tracks.set(trackId, {
+      gain,
+      volume: typeof volume === 'number' ? volume : 0.9,
+      muted: false,
+      solo: false
     });
-
-    if (typeof duration === 'number') {
-      source.start(0, offset, duration);
-    } else {
-      source.start(0, offset);
-    }
-
-    return source;
   }
 
-  async playNote(midiNote, options = {}) {
-    const ctx = await this.ensureContext();
-    const now = ctx.currentTime;
-    const duration = options.duration || 0.35;
-    const velocity = typeof options.velocity === 'number' ? options.velocity : 0.8;
-    const type = options.type || 'triangle';
+  removeTrackChannel(trackId) {
+    const ch = this.tracks.get(trackId);
+    if (ch?.gain) {
+      try { ch.gain.disconnect(); } catch {}
+    }
+    this.tracks.delete(trackId);
+    this.audioClips.delete(trackId);
+  }
 
-    const osc = ctx.createOscillator();
-    const env = ctx.createGain();
+  _refreshTrackGains() {
+    const anySolo = Array.from(this.tracks.values()).some((t) => t.solo);
+    for (const ch of this.tracks.values()) {
+      const audible = !ch.muted && (!anySolo || ch.solo);
+      ch.gain.gain.value = audible ? ch.volume : 0;
+    }
+  }
 
-    osc.type = type;
-    osc.frequency.setValueAtTime(midiToFreq(midiNote), now);
+  setTrackVolume(trackId, vol) {
+    const ch = this.tracks.get(trackId);
+    if (!ch) return;
+    ch.volume = Number(vol) || 0;
+    this._refreshTrackGains();
+  }
 
-    const peak = Math.max(0.001, Math.min(1, velocity * 0.4));
+  setTrackMute(trackId, muted) {
+    const ch = this.tracks.get(trackId);
+    if (!ch) return;
+    ch.muted = Boolean(muted);
+    this._refreshTrackGains();
+  }
+
+  setTrackSolo(trackId, solo) {
+    const ch = this.tracks.get(trackId);
+    if (!ch) return;
+    ch.solo = Boolean(solo);
+    this._refreshTrackGains();
+  }
+
+  playMidiNote(trackId, midi, duration = 0.25) {
+    this.init();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const env = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(midiToFreq(midi), now);
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.exponentialRampToValueAtTime(peak, now + 0.015);
+    env.gain.exponentialRampToValueAtTime(0.18, now + 0.01);
     env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
+    const dest = this.tracks.get(trackId)?.gain || this.masterGain;
     osc.connect(env);
-    env.connect(this.masterGain);
-
+    env.connect(dest);
     this.activeSources.add(osc);
-    osc.addEventListener('ended', () => {
-      this.activeSources.delete(osc);
-    });
-
+    osc.onended = () => this.activeSources.delete(osc);
     osc.start(now);
     osc.stop(now + duration + 0.02);
+  }
 
-    return osc;
+  playDrumSound(sound) {
+    this.init();
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    if (sound === 'kick' || sound === '808') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(sound === '808' ? 95 : 130, now);
+      osc.frequency.exponentialRampToValueAtTime(38, now + 0.18);
+      gain.gain.setValueAtTime(0.35, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    } else if (sound === 'snare') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(210, now);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    } else {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(5200, now);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+    }
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    this.activeSources.add(osc);
+    osc.onended = () => this.activeSources.delete(osc);
+    osc.start(now);
+    osc.stop(now + 0.22);
+  }
+
+  playAll(offsetSec = 0) {
+    this.init();
+    this.stopAll();
+    this._refreshTrackGains();
+    const anySolo = Array.from(this.tracks.values()).some((t) => t.solo);
+
+    for (const [trackId, clip] of this.audioClips.entries()) {
+      if (!clip?.buffer) continue;
+      const ch = this.tracks.get(trackId);
+      if (ch && (ch.muted || (anySolo && !ch.solo))) continue;
+      if (offsetSec >= clip.buffer.duration) continue;
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = clip.buffer;
+      src.connect(ch?.gain || this.masterGain);
+      this.activeSources.add(src);
+      src.onended = () => this.activeSources.delete(src);
+      src.start(0, Math.max(0, offsetSec));
+    }
   }
 
   stopAll() {
     for (const node of this.activeSources) {
-      try {
-        if (typeof node.stop === 'function') {
-          node.stop();
-        }
-      } catch (_) {}
+      try { if (typeof node.stop === 'function') node.stop(); } catch {}
     }
     this.activeSources.clear();
   }
 
-  async renderClipsToWav(clips = [], totalDurationSec = 5) {
-    const ctx = await this.ensureContext();
-    const sampleRate = ctx.sampleRate || 44100;
-    const length = Math.max(1, Math.ceil(totalDurationSec * sampleRate));
-    const offline = new OfflineAudioContext(2, length, sampleRate);
+  async exportWav(opts = {}) {
+    this.init();
+    const sampleRate = Number(opts.sampleRate) || 48000;
+    const bitDepth = opts.bitDepth === 24 ? 24 : 16;
+    const gainLinear = Math.pow(10, (Number(opts.gainDb) || 0) / 20);
 
-    const offlineMaster = offline.createGain();
-    offlineMaster.gain.value = this.masterVolume;
-    offlineMaster.connect(offline.destination);
-
-    for (const clip of clips) {
-      if (!clip || !clip.audioBuffer) continue;
-      const src = offline.createBufferSource();
-      src.buffer = clip.audioBuffer;
-
-      const clipGain = offline.createGain();
-      clipGain.gain.value = typeof clip.gain === 'number' ? clip.gain : 1;
-
-      src.connect(clipGain);
-      clipGain.connect(offlineMaster);
-
-      const startAt = Math.max(0, clip.startAt || 0);
-      const offset = Math.max(0, clip.offset || 0);
-      if (typeof clip.duration === 'number' && clip.duration > 0) {
-        src.start(startAt, offset, clip.duration);
-      } else {
-        src.start(startAt, offset);
-      }
+    let maxSec = 4;
+    for (const clip of this.audioClips.values()) {
+      if (clip?.buffer?.duration) maxSec = Math.max(maxSec, clip.buffer.duration);
     }
 
-    const renderedBuffer = await offline.startRendering();
-    return encodeWav(renderedBuffer);
+    const offline = new OfflineAudioContext(2, Math.max(1, Math.ceil(maxSec * sampleRate)), sampleRate);
+    const master = offline.createGain();
+    master.gain.value = gainLinear;
+    master.connect(offline.destination);
+
+    const anySolo = Array.from(this.tracks.values()).some((t) => t.solo);
+    for (const [trackId, clip] of this.audioClips.entries()) {
+      if (!clip?.buffer) continue;
+      const ch = this.tracks.get(trackId);
+      if (ch && (ch.muted || (anySolo && !ch.solo))) continue;
+
+      const src = offline.createBufferSource();
+      src.buffer = clip.buffer;
+      const g = offline.createGain();
+      g.gain.value = ch ? ch.volume : 1;
+      src.connect(g);
+      g.connect(master);
+      src.start(0);
+    }
+
+    const rendered = await offline.startRendering();
+    return encodeWavBlob(rendered, bitDepth);
   }
 }
