@@ -4,62 +4,43 @@ function pickSupportedMimeType() {
   if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
     return '';
   }
-
   const candidates = [
     'audio/webm;codecs=opus',
     'audio/webm',
     'audio/mp4',
     'audio/ogg;codecs=opus'
   ];
-
   return candidates.find((type) => MediaRecorder.isTypeSupported(type)) || '';
 }
 
-export class MicRecorder {
-  constructor(options = {}) {
-    this.audioContext = options.audioContext || null;
+export class AudioTrackRecorder {
+  constructor(engine = null) {
+    this.engine = engine;
     this.stream = null;
     this.mediaRecorder = null;
     this.chunks = [];
-    this.state = 'idle'; // 'idle' | 'recording' | 'paused'
-    this.startedAt = 0;
-    this.pausedAccumulated = 0;
-    this.lastPauseAt = 0;
+    this.trackId = null;
+    this.recording = false;
   }
 
-  setAudioContext(ctx) {
-    this.audioContext = ctx;
-  }
-
-  isSupported() {
-    return Boolean(
-      typeof navigator !== 'undefined' &&
-      navigator.mediaDevices &&
-      typeof navigator.mediaDevices.getUserMedia === 'function' &&
-      typeof MediaRecorder !== 'undefined'
-    );
-  }
-
-  async start(constraints = {}) {
-    if (this.state === 'recording') return;
-
-    if (!this.isSupported()) {
+  async start(trackId) {
+    if (this.recording) return;
+    if (!navigator?.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       throw new Error('Este navegador no soporta grabación de audio con micrófono.');
     }
 
-    if (this.audioContext && this.audioContext.state === 'suspended') {
-      await this.audioContext.resume();
+    if (this.engine && typeof this.engine.init === 'function') {
+      this.engine.init();
+      if (this.engine.ctx && this.engine.ctx.state === 'suspended') {
+        await this.engine.ctx.resume();
+      }
     }
 
-    const audioConstraints = {
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-      ...constraints
-    };
-
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+    this.trackId = trackId;
     this.chunks = [];
+    this.stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
 
     const mimeType = pickSupportedMimeType();
     this.mediaRecorder = mimeType
@@ -73,46 +54,19 @@ export class MicRecorder {
     });
 
     this.mediaRecorder.start(250);
-    this.state = 'recording';
-    this.startedAt = performance.now();
-    this.pausedAccumulated = 0;
-    this.lastPauseAt = 0;
-  }
-
-  pause() {
-    if (this.state !== 'recording' || !this.mediaRecorder) return;
-    if (typeof this.mediaRecorder.pause === 'function') {
-      this.mediaRecorder.pause();
-      this.state = 'paused';
-      this.lastPauseAt = performance.now();
-    }
-  }
-
-  resume() {
-    if (this.state !== 'paused' || !this.mediaRecorder) return;
-    if (typeof this.mediaRecorder.resume === 'function') {
-      this.mediaRecorder.resume();
-      this.pausedAccumulated += performance.now() - this.lastPauseAt;
-      this.state = 'recording';
-    }
-  }
-
-  getElapsedMs() {
-    if (this.state === 'idle') return 0;
-    const now = this.state === 'paused' ? this.lastPauseAt : performance.now();
-    return Math.max(0, Math.round(now - this.startedAt - this.pausedAccumulated));
+    this.recording = true;
   }
 
   stop() {
     return new Promise((resolve, reject) => {
-      if (!this.mediaRecorder || this.state === 'idle') {
-        this._cleanupStream();
-        this.state = 'idle';
+      if (!this.mediaRecorder || !this.recording) {
+        this._cleanup();
         resolve(null);
         return;
       }
 
       const recorder = this.mediaRecorder;
+      const trackId = this.trackId;
       const mimeType = recorder.mimeType || this.chunks[0]?.type || 'audio/webm';
 
       const onStop = async () => {
@@ -120,41 +74,31 @@ export class MicRecorder {
         recorder.removeEventListener('error', onError);
 
         const blob = new Blob(this.chunks, { type: mimeType });
-        const url = URL.createObjectURL(blob);
-        const durationMs = this.getElapsedMs();
+        let buffer = null;
 
-        let audioBuffer = null;
-        if (this.audioContext && blob.size > 0) {
+        if (blob.size > 0) {
+          const arrayBuffer = await blob.arrayBuffer();
+          const ctx = this.engine?.ctx || new (window.AudioContext || window.webkitAudioContext)();
           try {
-            const arrayBuffer = await blob.arrayBuffer();
-            audioBuffer = await this.audioContext.decodeAudioData(arrayBuffer.slice(0));
+            buffer = await ctx.decodeAudioData(arrayBuffer.slice(0));
           } catch (_) {
-            audioBuffer = null;
+            buffer = null;
           }
         }
 
-        this._cleanupStream();
-        this.mediaRecorder = null;
-        this.chunks = [];
-        this.state = 'idle';
+        if (buffer && trackId && this.engine?.audioClips) {
+          this.engine.audioClips.set(trackId, { buffer, offset: 0 });
+        }
 
-        resolve({
-          blob,
-          url,
-          mimeType: blob.type || mimeType,
-          durationMs,
-          audioBuffer
-        });
+        this._cleanup();
+        resolve({ trackId, blob, buffer });
       };
 
       const onError = (event) => {
         recorder.removeEventListener('stop', onStop);
         recorder.removeEventListener('error', onError);
-        this._cleanupStream();
-        this.mediaRecorder = null;
-        this.chunks = [];
-        this.state = 'idle';
-        reject(event.error || new Error('Error durante la grabación.'));
+        this._cleanup();
+        reject(event.error || new Error('Error al detener la grabación.'));
       };
 
       recorder.addEventListener('stop', onStop);
@@ -168,22 +112,14 @@ export class MicRecorder {
     });
   }
 
-  cancel() {
-    if (this.mediaRecorder && this.state !== 'idle') {
-      try {
-        this.mediaRecorder.stop();
-      } catch (_) {}
-    }
-    this._cleanupStream();
-    this.mediaRecorder = null;
-    this.chunks = [];
-    this.state = 'idle';
-  }
-
-  _cleanupStream() {
+  _cleanup() {
     if (this.stream) {
-      this.stream.getTracks().forEach((track) => track.stop());
+      this.stream.getTracks().forEach((t) => t.stop());
       this.stream = null;
     }
+    this.mediaRecorder = null;
+    this.chunks = [];
+    this.trackId = null;
+    this.recording = false;
   }
 }
